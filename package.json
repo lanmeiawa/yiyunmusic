@@ -1,6 +1,6 @@
 {
   "name": "yiyunmusic",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "把动态歌词做到极致的网易云音乐第三方桌面客户端",
   "homepage": "https://github.com/lanmeiawa/yiyunmusic",
@@ -10,6 +10,7 @@
     "dev": "node scripts/launch.js --dev",
     "start": "node scripts/launch.js",
     "build": "electron-vite build",
+    "build:mobile": "vite build --config vite.mobile.config.ts",
     "preview": "electron-vite preview",
     "dist": "electron-vite build && electron-builder --win --x64",
     "dist:portable": "electron-vite build && electron-builder --win --x64 --dir"
@@ -23,6 +24,9 @@
     "sherpa-onnx": "^1.13.4"
   },
   "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
