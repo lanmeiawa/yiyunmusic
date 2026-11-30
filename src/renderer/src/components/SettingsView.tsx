@@ -72,6 +72,15 @@ export default function SettingsView() {
   const [apiUrl, setApiUrl] = useState(customization.apiBackupUrl || '')
   const [apiHealth, setApiHealth] = useState<any>(null)
   const [apiBusy, setApiBusy] = useState(false)
+  // 手机端接口桥地址
+  const [mobileUrl, setMobileUrl] = useState('')
+  const refreshMobileUrl = async () => {
+    try {
+      const r = await window.eApi.mobileBridge()
+      setMobileUrl(r?.url || '')
+    } catch { setMobileUrl('') }
+  }
+
   const testApi = async () => {
     setApiBusy(true)
     try {
@@ -120,6 +129,9 @@ export default function SettingsView() {
     setFailedKeys(Array.isArray(failed) ? failed : [])
     return failed as string[]
   }
+
+  // 进入设置页时取一次手机接口桥地址
+  useEffect(() => { refreshMobileUrl() }, [])
 
   // 进入设置页时检查哪些组合被系统或其他程序占用
   useEffect(() => {
@@ -692,6 +704,36 @@ export default function SettingsView() {
         )}
         <p className="settings-tip">
           备用地址请只填自己部署的服务：调用时会把登录 Cookie 一并带过去，公共地址不建议使用。
+        </p>
+      </section>
+
+
+      {/* ===== 手机连接 ===== */}
+      <section className="settings-card">
+        <h2>手机连接</h2>
+        <p className="settings-desc">
+          手机端（APK）与电脑连同一个 Wi-Fi 后，填下面这个地址即可读取本机的登录态与音乐数据。需保持电脑端运行。
+        </p>
+        <div className="settings-row">
+          <input className="settings-input" value={mobileUrl || '（接口桥未启动）'} readOnly spellCheck={false} />
+          <button
+            className="settings-btn"
+            disabled={!mobileUrl}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(mobileUrl)
+                setMessage('地址已复制，去手机端粘贴即可')
+              } catch {
+                const el = document.querySelector<HTMLInputElement>('.settings-input[readonly]')
+                if (el) { el.select(); document.execCommand('copy') }
+                setMessage('地址已复制，去手机端粘贴即可')
+              }
+            }}
+          >复制</button>
+          <button className="settings-btn" onClick={refreshMobileUrl}>刷新</button>
+        </div>
+        <p className="settings-tip">
+          地址来自本机局域网 IP，重启或切换网络后可能变化，刷新即可。手机端无需单独登录，登录状态跟随电脑端。
         </p>
       </section>
 
