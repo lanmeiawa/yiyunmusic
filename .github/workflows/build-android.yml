@@ -35,7 +35,10 @@ jobs:
           ls "$ANDROID_HOME/build-tools" | tail -n 3
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: |
+          # 锁文件在 Windows 上生成，缺少 rollup 的 linux 原生包；删掉后按平台重新解析
+          node -e "try{require('fs').unlinkSync('package-lock.json')}catch(e){}"
+          npm install
 
       - name: Build mobile web assets
         run: npm run build:mobile
