@@ -58,6 +58,8 @@ function ActiveLyric({ line, p }: { line?: LyricItem; p: Payload }) {
 }
 
 export default function DesktopLyrics() {
+  // Linux（尤其 Wayland）不允许程序改窗口坐标：移动交给系统原生拖动区域
+  const isLinux = window.eApi.platform === 'linux'
   const [data, setData] = useState<Payload>({
     lines: [], active: -1, wordFilled: 0, wordActive: -1, wordRatio: 0,
     lineTime: 0, lineEnd: 0, playTime: 0, title: '', artist: '', cover: '', isPlaying: false, progress: 0
@@ -88,6 +90,14 @@ export default function DesktopLyrics() {
     setShowColors(false)
   }, [])
   useEffect(() => () => { if (barHideTimer.current) clearTimeout(barHideTimer.current) }, [])
+
+  // Linux：拖动区不产生鼠标事件，窗口获得焦点时先把工具条亮出来
+  useEffect(() => {
+    if (!isLinux) return
+    const onFocus = () => revealBar()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [isLinux, revealBar])
   // 自适应行数：按窗口高度与字号计算，最小 1 行，最多 6 行
   const [rows, setRows] = useState(1)
   const [sizeIdx, setSizeIdx] = useState(0)
@@ -159,6 +169,8 @@ export default function DesktopLyrics() {
   // JS 拖动：按住窗口任意非按钮区域即可移动（主进程跟随光标），解决 CSS app-region 失效问题
   const onWindowMouseDown = (e: React.MouseEvent) => {
     if (locked) return
+    // Linux 走 -webkit-app-region: drag，程序改坐标会被窗口管理器忽略
+    if (isLinux) return
     const target = e.target as HTMLElement
     if (target.closest('button') || target.closest('.dl-color-picker')) return
     e.preventDefault()
@@ -168,6 +180,30 @@ export default function DesktopLyrics() {
       window.removeEventListener('mouseup', end)
     }
     window.addEventListener('mouseup', end)
+  }
+
+  /** 右下角缩放手柄：无边框透明窗在 Linux 下没有系统缩放边框，用 JS 直接改窗口尺寸 */
+  const onResizeStart = (e: React.MouseEvent) => {
+    if (locked) return
+    e.preventDefault(); e.stopPropagation()
+    const sx = e.screenX, sy = e.screenY
+    const sw = window.innerWidth, sh = window.innerHeight
+    let lw = sw, lh = sh
+    const move = (ev: MouseEvent) => {
+      const w = Math.max(360, Math.min(1200, sw + (ev.screenX - sx)))
+      const h = Math.max(90, Math.min(600, sh + (ev.screenY - sy)))
+      if (Math.abs(w - lw) < 2 && Math.abs(h - lh) < 2) return
+      lw = w; lh = h
+      window.eApi.lyrics.resizeTo(w, h)
+    }
+    const up = () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      document.body.style.cursor = ''
+    }
+    document.body.style.cursor = 'nwse-resize'
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
   }
 
   const changeWidth = (dw: number) => window.eApi.lyrics.resize(dw)
@@ -207,7 +243,7 @@ export default function DesktopLyrics() {
 
   return (
     <div
-      className={`desktop-lyrics ${locked ? 'locked' : ''} dl-align-${align} ${bgOpacity <= 0.02 ? 'no-bg' : ''} ${outline ? 'outline' : ''}`}
+      className={`desktop-lyrics ${locked ? 'locked' : ''} ${isLinux ? 'platform-linux' : ''} dl-align-${align} ${bgOpacity <= 0.02 ? 'no-bg' : ''} ${outline ? 'outline' : ''}`}
       style={{ fontSize, ['--dl-color' as any]: color, ['--dl-alpha' as any]: Math.max(0, Math.min(1, bgOpacity)) }}
       onMouseDown={onWindowMouseDown}
       onMouseMove={revealBar}
@@ -257,6 +293,11 @@ export default function DesktopLyrics() {
           </div>
         )}
       </div>
+
+      {/* Linux 专用：拖动区不产生鼠标事件，用顶部这条不拖动的窄条唤出工具条 */}
+      {isLinux && <div className="dl-hover-zone" onMouseEnter={revealBar} />}
+
+      <div className="dl-resize" title="拖动调整大小" onMouseDown={onResizeStart} />
 
       <div className={`dl-body dl-rows-${rows}`} ref={bodyRef} onMouseEnter={revealBar}>
         {lines.length > 0 ? (
