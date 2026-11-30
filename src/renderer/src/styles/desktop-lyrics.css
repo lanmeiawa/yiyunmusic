@@ -194,3 +194,36 @@ html, body, #root { background: transparent !important; }
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.6);
 }
 .desktop-lyrics.no-bg .dl-actions button:hover { background: rgba(255, 255, 255, 0.18); }
+
+/* ============ 跨平台移动 / 缩放 ============ */
+/* 右下角缩放手柄：无边框透明窗在 Linux 下没有系统缩放边框，靠它改尺寸 */
+.dl-resize {
+  position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; z-index: 9;
+  cursor: nwse-resize; -webkit-app-region: no-drag;
+  opacity: 0; transition: opacity 0.18s;
+}
+.dl-resize::after {
+  content: ''; position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px;
+  border-right: 2px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 0 0 3px 0;
+}
+.desktop-lyrics:hover .dl-resize { opacity: 1; }
+.desktop-lyrics.locked .dl-resize { display: none; }
+.desktop-lyrics.no-bg .dl-resize::after { border-color: rgba(255, 255, 255, 0.85); }
+
+/* Linux：Wayland 下程序不能自己挪窗口，改用系统原生拖动区域；
+   按钮、工具条、缩放手柄保持可点击 */
+.platform-linux .dl-body,
+.platform-linux .dl-grip { -webkit-app-region: drag; }
+.platform-linux .dl-toolbar,
+.platform-linux .dl-actions,
+.platform-linux .dl-actions button,
+.platform-linux .dl-color-picker,
+.platform-linux .dl-resize { -webkit-app-region: no-drag; }
+
+/* Linux 专用：顶部窄条不参与拖动，悬停即可唤出工具条 */
+.dl-hover-zone {
+  position: absolute; top: 0; left: 0; right: 0; height: 12px; z-index: 10;
+  -webkit-app-region: no-drag;
+}
