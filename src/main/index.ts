@@ -27,6 +27,7 @@ import {
 } from './api'
 import { startAudioProxy, stopAudioProxy, registerAudioUrl, registerLocalAudio, hlsProxyUrl, probeStream } from './audio-proxy'
 import { registerAsrIpc } from './asr'
+import { startMobileBridge, stopMobileBridge, mobileBridgeUrl } from './mobile-bridge'
 
 let mainWindow: BrowserWindow | null = null
 let lyricsWindow: BrowserWindow | null = null
@@ -720,6 +721,9 @@ function setupIpc() {
 
   // 播放地址
   ipcMain.handle('song:url', async (_e, id, level) => getSongUrl(id, level))
+  // 手机端接口桥地址（设置页展示，手机连同一 Wi-Fi 后填入）
+  ipcMain.handle('mobile:bridge', () => ({ url: mobileBridgeUrl(), port: 31900 }))
+
   // 接口线路体检（内置 / 备用）
   ipcMain.handle('api:health', async () => checkApiHealth())
 
@@ -1134,6 +1138,7 @@ function setupIpc() {
 app.whenReady().then(() => {
   initStore()
   startAudioProxy()
+  startMobileBridge()
   // 关键：为网易云音乐 CDN 请求加上 Referer，否则音频/图片可能被拒绝
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const u = details.url
@@ -1185,6 +1190,7 @@ app.on('before-quit', () => { quitting = true })
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   stopAudioProxy()
+  stopMobileBridge()
 })
 
 app.on('window-all-closed', () => {
