@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 const api = {
+  // 运行平台：linux 用系统原生拖动区域（Wayland 不允许程序改窗口位置）
+  platform: process.platform,
+
   // 环境判断
   isDesktopLyrics: () => window.location.hash.includes('desktop-lyrics'),
 
@@ -143,6 +146,8 @@ const api = {
     moveEnd: () => ipcRenderer.send('lyrics:move-end'),
     // 窗口宽度调整（等比）
     resize: (dw: number) => ipcRenderer.send('lyrics:resize', dw),
+    // 右下角手柄：绝对宽高
+    resizeTo: (w: number, h: number) => ipcRenderer.send('lyrics:resize-to', w, h),
     // 预设尺寸（单行 / 两行 / 三行 …）
     setSize: (w: number, h: number) => ipcRenderer.send('lyrics:set-size', w, h),
     // 歌词窗自身窗口控制
