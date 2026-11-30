@@ -7,7 +7,11 @@ jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      # GitHub 的 ubuntu runner 自带 Android SDK，不再用 setup-android（它会去装已废弃的 tools 包而失败）
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
       - name: Checkout
@@ -25,8 +29,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Check Android SDK
+        run: |
+          ls "$ANDROID_HOME/platforms" | tail -n 3
+          ls "$ANDROID_HOME/build-tools" | tail -n 3
 
       - name: Install dependencies
         run: npm ci || npm install
