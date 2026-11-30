@@ -94,26 +94,26 @@
 
 ## 最近更新
 
-**v2.4.0** —— Linux 桌面歌词现在可以自由拖动，右下角新增缩放手柄（360×90 ~ 1200×600），工具条在 Linux 上移到顶部细条即可唤出。
+**v2.5.0** —— 新增手机/平板版（按手机重排的界面，APK 单独提供）；电脑端设置里新增「手机连接」，显示局域网地址，手机填上即可共用登录态与歌单。
 
 更早的版本见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 下载
 
-Windows 和 Linux 现在放在**同一个发布页**，进去按系统挑就行：[v2.4.0 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.4.0)。
+Windows 和 Linux 现在放在**同一个发布页**，进去按系统挑就行：[v2.5.0 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.5.0)。
 
 ### Windows（10 / 11 x64）
 
-- **yiyunmusic-Setup-2.4.0.exe** —— 安装版（可自定义安装目录、自动创建快捷方式）
-- **yiyunmusic-portable-2.4.0.exe** —— 便携版，免安装，双击即用
+- **yiyunmusic-Setup-2.5.0.exe** —— 安装版（可自定义安装目录、自动创建快捷方式）
+- **yiyunmusic-portable-2.5.0.exe** —— 便携版，免安装，双击即用
 
 > 安装新版时会自动迁移旧版的登录态与个性化设置，无需重新扫码登录。登录凭证（Cookie）已加密存储，不再明文落盘。
 
 ### Linux（x64）
 
-- **yiyunmusic-2.4.0-x86_64.AppImage** —— Arch / 通用，`chmod +x` 后双击即可运行
-- **yiyunmusic-2.4.0-amd64.deb** —— Ubuntu / Debian，`sudo apt install ./yiyunmusic-2.4.0-amd64.deb`
-- **yiyunmusic-2.4.0-x64.tar.gz** —— 通用便携版，解压后运行 `./yiyunmusic`
+- **yiyunmusic-2.5.0-x86_64.AppImage** —— Arch / 通用，`chmod +x` 后双击即可运行
+- **yiyunmusic-2.5.0-amd64.deb** —— Ubuntu / Debian，`sudo apt install ./yiyunmusic-2.5.0-amd64.deb`
+- **yiyunmusic-2.5.0-x64.tar.gz** —— 通用便携版，解压后运行 `./yiyunmusic`
 
 ## 使用方法
 
