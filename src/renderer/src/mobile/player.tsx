@@ -1,0 +1,201 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { audioUrl, type Track } from './api'
+
+export interface PlayerState {
+  queue: Track[]
+  index: number
+  playing: boolean
+  time: number
+  duration: number
+  loading: boolean
+  error: string
+  current: Track | undefined
+}
+
+export interface PlayerApi extends PlayerState {
+  playQueue: (list: Track[], start?: number) => void
+  toggle: () => void
+  next: () => void
+  prev: () => void
+  seek: (t: number) => void
+}
+
+const Ctx = createContext<PlayerApi | null>(null)
+
+export function usePlayer(): PlayerApi {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('usePlayer must be used inside PlayerProvider')
+  return v
+}
+
+export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) => void; children: ReactNode }) {
+  const { base, onPlayTrack } = props
+  const [queue, setQueue] = useState<Track[]>([])
+  const [index, setIndex] = useState(-1)
+  const [playing, setPlaying] = useState(false)
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const indexRef = useRef(-1)
+  const queueRef = useRef<Track[]>([])
+  useEffect(() => {
+    indexRef.current = index
+  }, [index])
+  useEffect(() => {
+    queueRef.current = queue
+  }, [queue])
+
+  const audio = useMemo(() => {
+    const el = new Audio()
+    el.preload = 'auto'
+    el.className = 'mobile-audio'
+    return el
+  }, [])
+
+  // 挂到 DOM 里方便调试 / 排查播放进度（隐藏，不占布局）
+  useEffect(() => {
+    audio.style.display = 'none'
+    document.body.appendChild(audio)
+    return () => {
+      audio.remove()
+    }
+  }, [audio])
+
+  const current = index >= 0 ? queue[index] : undefined
+
+  useEffect(() => {
+    const onTime = () => setTime(audio.currentTime || 0)
+    const onMeta = () => {
+      setDuration(isFinite(audio.duration) ? audio.duration : 0)
+      setLoading(false)
+    }
+    const onPlay = () => {
+      setPlaying(true)
+      setLoading(false)
+    }
+    const onPause = () => setPlaying(false)
+    const onWaiting = () => setLoading(true)
+    const onEnded = () => {
+      const i = indexRef.current
+      if (i + 1 < queueRef.current.length) setIndex(i + 1)
+      else {
+        setPlaying(false)
+        setTime(0)
+      }
+    }
+    const onErr = () => {
+      setLoading(false)
+      setPlaying(false)
+      setError('音频加载失败：可能该歌曲需要登录、有版权限制，或电脑端网络异常')
+    }
+    audio.addEventListener('timeupdate', onTime)
+    audio.addEventListener('loadedmetadata', onMeta)
+    audio.addEventListener('durationchange', onMeta)
+    audio.addEventListener('play', onPlay)
+    audio.addEventListener('playing', onPlay)
+    audio.addEventListener('pause', onPause)
+    audio.addEventListener('waiting', onWaiting)
+    audio.addEventListener('ended', onEnded)
+    audio.addEventListener('error', onErr)
+    return () => {
+      audio.pause()
+      audio.removeEventListener('timeupdate', onTime)
+      audio.removeEventListener('loadedmetadata', onMeta)
+      audio.removeEventListener('durationchange', onMeta)
+      audio.removeEventListener('play', onPlay)
+      audio.removeEventListener('playing', onPlay)
+      audio.removeEventListener('pause', onPause)
+      audio.removeEventListener('waiting', onWaiting)
+      audio.removeEventListener('ended', onEnded)
+      audio.removeEventListener('error', onErr)
+    }
+  }, [audio])
+
+  // 切歌：换 src 并开始播放
+  useEffect(() => {
+    if (!current) return
+    setError('')
+    setTime(0)
+    setDuration(0)
+    setLoading(true)
+    audio.pause()
+    audio.src = audioUrl(base, current.id)
+    audio.load()
+    const p = audio.play()
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        setLoading(false)
+        setPlaying(false)
+      })
+    }
+    onPlayTrack?.(current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id, base])
+
+  const toggle = useCallback(() => {
+    if (!current) return
+    if (audio.paused) {
+      const p = audio.play()
+      if (p && typeof p.catch === 'function') p.catch(() => setError('无法播放，请再点一次播放按钮'))
+    } else {
+      audio.pause()
+    }
+  }, [audio, current])
+
+  const playQueue = useCallback((list: Track[], start = 0) => {
+    if (!list.length) return
+    setQueue(list)
+    setIndex(Math.max(0, Math.min(start, list.length - 1)))
+  }, [])
+
+  const next = useCallback(() => {
+    const i = indexRef.current
+    if (i + 1 < queueRef.current.length) setIndex(i + 1)
+    else {
+      audio.pause()
+      setPlaying(false)
+      setTime(0)
+      setDuration(0)
+    }
+  }, [audio])
+
+  const prev = useCallback(() => {
+    if (audio.currentTime > 4) {
+      audio.currentTime = 0
+      return
+    }
+    if (indexRef.current > 0) setIndex(indexRef.current - 1)
+    else audio.currentTime = 0
+  }, [audio])
+
+  const seek = useCallback(
+    (t: number) => {
+      if (!current) return
+      const dur = isFinite(audio.duration) ? audio.duration : 0
+      audio.currentTime = Math.max(0, Math.min(dur || t, t))
+      setTime(audio.currentTime)
+    },
+    [audio, current]
+  )
+
+  const value: PlayerApi = {
+    queue,
+    index,
+    playing,
+    time,
+    duration,
+    loading,
+    error,
+    current,
+    playQueue,
+    toggle,
+    next,
+    prev,
+    seek
+  }
+
+  return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
+}
