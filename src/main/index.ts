@@ -360,6 +360,18 @@ function setLyricsWindowSize(w: number, h: number) {
   setDesktopLyrics({ width: nw, height: nh, x: nx, y: ny })
 }
 
+/** 按绝对尺寸缩放（右下角手柄拖动）。落盘防抖，避免拖动时每帧写盘 */
+let resizeSaveTimer: any = null
+function resizeLyricsTo(w: number, h: number) {
+  if (!lyricsWindow || lyricsWindow.isDestroyed()) return
+  const [x, y] = lyricsWindow.getPosition()
+  const nw = Math.max(360, Math.min(1200, Math.round(w)))
+  const nh = Math.max(90, Math.min(600, Math.round(h)))
+  lyricsWindow.setBounds({ x, y, width: nw, height: nh })
+  if (resizeSaveTimer) clearTimeout(resizeSaveTimer)
+  resizeSaveTimer = setTimeout(() => setDesktopLyrics({ width: nw, height: nh }), 300)
+}
+
 function resizeLyricsWindow(dw: number) {
   if (!lyricsWindow || lyricsWindow.isDestroyed()) return
   const [w, h] = lyricsWindow.getSize()
@@ -1092,6 +1104,8 @@ function setupIpc() {
   ipcMain.on('lyrics:move-end', () => endLyricsDrag())
   // 窗口尺寸调整（宽度 +/-，等比算高度）
   ipcMain.on('lyrics:resize', (_e, dw: number) => resizeLyricsWindow(dw))
+  // 右下角手柄：直接给绝对宽高（Linux 无边框窗没有系统缩放边框，只能靠这个）
+  ipcMain.on('lyrics:resize-to', (_e, w: number, h: number) => resizeLyricsTo(w, h))
   // 预设尺寸（单行 / 两行 / 三行 …）
   ipcMain.on('lyrics:set-size', (_e, w: number, h: number) => setLyricsWindowSize(w, h))
   ipcMain.on('lyrics:win-close', () => {
