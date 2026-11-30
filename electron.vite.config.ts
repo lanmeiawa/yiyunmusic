@@ -26,7 +26,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
-          lyrics: resolve(__dirname, 'src/renderer/lyrics.html')
+          lyrics: resolve(__dirname, 'src/renderer/lyrics.html'),
+          mobile: resolve(__dirname, 'src/renderer/mobile.html')
         }
       }
     }
