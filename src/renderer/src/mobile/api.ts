@@ -96,9 +96,14 @@ export async function api<T = any>(base: string, name: string, params: Record<st
     if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
   }
   const url = `${base}/api/${encodeURIComponent(name)}${qs.toString() ? `?${qs.toString()}` : ''}`
+  // 手机端自己的登录态：随每个请求带给电脑端，电脑端只透传不落盘
+  // 始终带这个头（哪怕是空串）：告诉电脑端「用我自己的会话，别用桌面端的」
+  const headers: Record<string, string> = {
+    'X-Yiyun-Cookie': encodeURIComponent(getAccountCookie())
+  }
   let res: Response
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    res = await fetch(url, { headers, signal: AbortSignal.timeout(15000) })
   } catch {
     throw new Error('连接电脑端失败：请确认电脑上的 yiyunmusic 正在运行，手机与电脑在同一 Wi-Fi')
   }
@@ -221,4 +226,42 @@ export function clearHistory(): void {
   } catch {
     /* ignore */
   }
+}
+
+/* ============ 手机端自己的登录态 ============ */
+
+export const COOKIE_KEY = 'yiyun.mobile.cookie'
+
+export function getAccountCookie(): string {
+  try {
+    return localStorage.getItem(COOKIE_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function saveAccountCookie(cookie: string): void {
+  try {
+    if (cookie) localStorage.setItem(COOKIE_KEY, cookie)
+    else localStorage.removeItem(COOKIE_KEY)
+  } catch {
+    /* 隐私模式写不进去时忽略，下次仍需登录 */
+  }
+}
+
+/** 取二维码登录的 key */
+export async function qrKey(base: string): Promise<string> {
+  const res = await api<any>(base, 'login_qr_key', {})
+  return res?.data?.unikey || ''
+}
+
+/** 用 key 生成二维码图片（dataURL） */
+export async function qrImage(base: string, key: string): Promise<string> {
+  const res = await api<any>(base, 'login_qr_create', { key, qrimg: 'true' })
+  return res?.data?.qrimg || ''
+}
+
+/** 轮询扫码状态：800 过期 / 801 等待 / 802 已扫待确认 / 803 成功（含 cookie） */
+export async function qrCheck(base: string, key: string): Promise<any> {
+  return api<any>(base, 'login_qr_check', { key })
 }
