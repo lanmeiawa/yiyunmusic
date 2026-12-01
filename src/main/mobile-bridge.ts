@@ -46,9 +46,15 @@ export function startMobileBridge(): void {
   server = http.createServer(async (req, res) => {
     // 手机 WebView 与本地静态页都会跨域访问
     res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Headers', '*')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Yiyun-Cookie')
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
     if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return }
+
+    // 手机端把自己的登录 cookie 放在请求头里，桌面端只透传、不落盘
+    const rawCookie = req.headers['x-yiyun-cookie']
+    // 头存在就代表「客户端自带会话」（可能是空 cookie = 未登录），不能回退到桌面端登录态
+    const hasClientSession = typeof rawCookie === 'string'
+    const clientCookie = hasClientSession ? decodeURIComponent(rawCookie) : ''
 
     const url = new URL(req.url || '/', 'http://127.0.0.1')
     try {
@@ -59,14 +65,18 @@ export function startMobileBridge(): void {
         const name = decodeURIComponent(url.pathname.slice(5))
         const params: Record<string, any> = {}
         url.searchParams.forEach((v, k) => { params[k] = v })
-        const body = await callApi(name, params)
+        const body = await callApi(
+          name,
+          params,
+          hasClientSession ? { cookie: clientCookie, persistCookie: false } : undefined
+        )
         return sendJson(res, body)
       }
       if (url.pathname.startsWith('/audio/')) {
         const id = Number(url.pathname.slice(7))
         const level = url.searchParams.get('level') || 'exhigh'
         if (!id) return sendJson(res, { code: 400, message: 'bad id' }, 400)
-        const info: any = await getSongUrl(id, level)
+        const info: any = await getSongUrl(id, level, hasClientSession ? clientCookie : undefined)
         const direct = info?.url || ''
         if (!direct) return sendJson(res, { code: 404, message: 'no url' }, 404)
         res.statusCode = 302
