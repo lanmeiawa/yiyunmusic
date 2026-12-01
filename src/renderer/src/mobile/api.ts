@@ -186,3 +186,39 @@ export async function loginByCaptcha(_base: string, phone: string, captcha: stri
 export async function sendCaptcha(_base: string, phone: string): Promise<any> {
   return api('', 'captcha_sent', { phone, ctcode: '86' })
 }
+
+/**
+ * 搜索结果只带 picId、不带封面地址，补一次歌曲详情；
+ * 顺带把时长/专辑信息补全（每批 50 首，一次请求）。
+ */
+export async function hydrateTracks(list: Track[]): Promise<Track[]> {
+  if (!list.length) return list
+  const out = [...list]
+  const ids = out.map((t) => t.id)
+  try {
+    for (let i = 0; i < ids.length; i += 50) {
+      const batch = ids.slice(i, i + 50)
+      const res: any = await api('', 'song_detail', { ids: batch.join(',') })
+      const songs: any[] = res?.songs || []
+      const byId = new Map<number, any>(songs.map((s) => [s.id, s]))
+      for (let k = 0; k < batch.length; k++) {
+        const full = byId.get(batch[k])
+        if (!full) continue
+        const idx = i + k
+        out[idx] = {
+          ...out[idx],
+          album: {
+            id: full.al?.id || out[idx].album.id,
+            name: full.al?.name || out[idx].album.name,
+            picUrl: full.al?.picUrl || out[idx].album.picUrl
+          },
+          duration: full.dt || out[idx].duration,
+          artists: (full.ar || []).map((a: any) => ({ id: a.id, name: a.name }))
+        }
+      }
+    }
+  } catch {
+    /* 补详情失败不影响主流程，封面留空即可 */
+  }
+  return out
+}
