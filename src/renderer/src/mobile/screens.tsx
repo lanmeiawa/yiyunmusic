@@ -16,7 +16,9 @@ import {
   saveAccountCookie,
   loginByPassword,
   loginByCaptcha,
-  sendCaptcha
+  sendCaptcha,
+  hydrateTracks,
+  mapTrack
 } from './api'
 import { useApp } from './context'
 import { usePlayer } from './player'
@@ -61,8 +63,9 @@ export function TrackRow(props: {
         <span className="track-name">
           {track.name}
           {track.alias?.[0] ? <em>（{track.alias[0]}）</em> : null}
+          <span className="track-artist">{artistText(track)}</span>
         </span>
-        <span className="track-sub">{artistText(track)}</span>
+        <span className="track-sub">{track.album?.name || ''}</span>
       </span>
       <span className="track-time">{formatTime(track.duration / 1000)}</span>
     </button>
@@ -221,6 +224,10 @@ export function SearchScreen() {
   const [error, setError] = useState('')
   const [searched, setSearched] = useState(false)
   const [lastKw, setLastKw] = useState('')
+  const [artists, setArtists] = useState<any[]>([])
+  const [artistView, setArtistView] = useState<{ id: number; name: string } | null>(null)
+  const [artistTracks, setArtistTracks] = useState<Track[]>([])
+  const [artistLoading, setArtistLoading] = useState(false)
 
   useEffect(() => {
     api<any>(base, 'search_hot_detail', {})
@@ -240,14 +247,15 @@ export function SearchScreen() {
     setLoading(true)
     setError('')
     setHistory(pushHistory(q))
-    const [songRes, plRes] = await Promise.allSettled([
+    setArtistView(null)
+    const [songRes, plRes, arRes] = await Promise.allSettled([
       api<any>(base, 'cloudsearch', { keywords: q, type: 1, limit: 30, offset: 0 }),
-      api<any>(base, 'cloudsearch', { keywords: q, type: 1000, limit: 9, offset: 0 })
+      api<any>(base, 'cloudsearch', { keywords: q, type: 1000, limit: 9, offset: 0 }),
+      api<any>(base, 'cloudsearch', { keywords: q, type: 100, limit: 6, offset: 0 })
     ])
     if (songRes.status === 'fulfilled') {
       const raw = songRes.value?.result?.songs || []
-      setSongs(
-        raw.map((s: any) => ({
+      const mapped: Track[] = raw.map((s: any) => ({
           id: s.id,
           name: s.name,
           artists: (s.ar || s.artists || []).map((a: any) => ({ id: a.id, name: a.name })),
@@ -260,7 +268,9 @@ export function SearchScreen() {
           fee: s.fee,
           alias: s.alia || s.alias
         }))
-      )
+      setSongs(mapped)
+      // 搜索接口只给 picId，补一次详情才有封面
+      hydrateTracks(mapped).then((full) => setSongs(full)).catch(() => {})
     } else {
       setSongs([])
     }
@@ -278,11 +288,25 @@ export function SearchScreen() {
     } else {
       setPlaylists([])
     }
+    if (arRes.status === 'fulfilled') {
+      setArtists((arRes.value?.result?.artists || []).map((a: any) => ({ id: a.id, name: a.name, picUrl: a.picUrl || a.img1v1Url })))
+    } else {
+      setArtists([])
+    }
     if (songRes.status === 'rejected' && plRes.status === 'rejected') {
       setError((songRes.reason as any)?.message || '搜索失败，请检查网络后重试')
     }
     setLoading(false)
   }
+
+  useEffect(() => {
+    if (!artistView) return
+    setArtistLoading(true)
+    api<any>(base, 'artist_songs', { id: artistView.id, limit: 50 })
+      .then((r) => setArtistTracks((r?.songs || []).map(mapTrack)))
+      .catch(() => setArtistTracks([]))
+      .finally(() => setArtistLoading(false))
+  }, [artistView, base])
 
   return (
     <div className="screen-inner">
@@ -373,14 +397,67 @@ export function SearchScreen() {
       {loading && <Loading text="正在搜索…" />}
       {error && <ErrorBox message={error} onRetry={() => doSearch(lastKw)} />}
 
-      {!loading && searched && !error && songs.length === 0 && playlists.length === 0 && (
+      {!loading && !artistView && searched && !error && songs.length === 0 && playlists.length === 0 && artists.length === 0 && (
         <Empty
           title="没有找到相关结果"
           hint={`“${lastKw}” 暂时搜不到，换个关键词试试`}
         />
       )}
 
-      {!loading && songs.length > 0 && (
+      {!loading && artistView && (
+        <section className="result-section">
+          <div className="artist-head">
+            <button className="text-btn" onClick={() => setArtistView(null)}>← 返回搜索</button>
+            <span className="artist-head-name">{artistView.name}</span>
+          </div>
+          {artistLoading ? (
+            <Loading text="正在加载歌手歌曲…" />
+          ) : artistTracks.length === 0 ? (
+            <Empty title="没有拿到这位歌手的歌" hint="换个歌手试试" />
+          ) : (
+            <div className="track-list">
+              {artistTracks.map((t, i) => (
+                <TrackRow
+                  key={t.id}
+                  track={t}
+                  index={i}
+                  active={current?.id === t.id}
+                  playing={playing}
+                  onPlay={() => {
+                    playQueue(artistTracks, i)
+                    toast(`正在播放：${t.name}`)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!loading && !artistView && artists.length > 0 && (
+        <section className="result-section">
+          <SectionTitle title="歌手" sub={`${artists.length} 位`} />
+          <div className="artist-row">
+            {artists.map((a) => (
+              <button
+                key={a.id}
+                className="artist-chip"
+                onClick={() => {
+                  setArtistTracks([])
+                  setArtistView({ id: a.id, name: a.name })
+                }}
+              >
+                <span className="artist-avatar">
+                  <NetImg src={coverUrl(a.picUrl, 120)} alt={a.name} round />
+                </span>
+                <span className="artist-name">{a.name}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && !artistView && songs.length > 0 && (
         <section className="result-section">
           <SectionTitle title="单曲" sub={`${songs.length} 个结果`} />
           <div className="track-list">
@@ -401,7 +478,7 @@ export function SearchScreen() {
         </section>
       )}
 
-      {!loading && playlists.length > 0 && (
+      {!loading && !artistView && playlists.length > 0 && (
         <section className="result-section">
           <SectionTitle title="歌单" />
           <div className="grid-cards">
