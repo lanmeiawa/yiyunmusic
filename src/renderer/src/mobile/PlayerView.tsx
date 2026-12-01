@@ -3,6 +3,7 @@ import { api, coverUrl, artistText, type Track } from './api'
 import { useApp } from './context'
 import { usePlayer } from './player'
 import { IconChevronDown, IconNext, IconPause, IconPlay, IconPrev, NetImg } from './ui'
+import { LyricsScreen } from './LyricsScreen'
 import { computeWordProgress, findActiveIndex, formatTime, parseLyric } from '../utils/lrc'
 import type { LyricLine } from '../types'
 
@@ -14,6 +15,7 @@ export function PlayerView() {
   const p = usePlayer()
   const [lyrics, setLyrics] = useState<LyricLine[]>([])
   const [lyricMsg, setLyricMsg] = useState('')
+  const [lyricsOpen, setLyricsOpen] = useState(false)
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const lineRefs = useRef<Array<HTMLDivElement | null>>([])
 
@@ -85,6 +87,7 @@ export function PlayerView() {
             <IconChevronDown size={26} />
           </button>
           <span className="player-tag">正在播放</span>
+          <button className="lyrics-entry" onClick={() => setLyricsOpen(true)}>歌词</button>
           <span className="topbar-spacer">{p.queue.length > 0 ? `${p.index + 1} / ${p.queue.length}` : ''}</span>
         </div>
 
@@ -170,6 +173,8 @@ export function PlayerView() {
           </button>
         </div>
       </div>
+
+      {lyricsOpen && <LyricsScreen onClose={() => setLyricsOpen(false)} />}
     </div>
   )
 }
