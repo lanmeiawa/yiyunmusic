@@ -51,6 +51,21 @@ export async function directApi(name: string, params: Record<string, any> = {}):
     case 'playlist_detail': {
       return req('/weapi/v6/playlist/detail', { id: params.id, n: 1000, s: 8 })
     }
+    case 'song_detail': {
+      // search/get 只给 picId，不给封面地址；补详情才能拿到 al.picUrl
+      const ids = String(params.ids || '').split(',').map((x) => Number(x)).filter(Boolean)
+      const c = JSON.stringify(ids.map((id) => ({ id })))
+      return req('/weapi/v3/song/detail', { c, ids: JSON.stringify(ids) })
+    }
+    case 'artist_songs': {
+      return req('/weapi/v1/artist/songs', {
+        id: params.id,
+        order: params.order || 'hot',
+        limit: params.limit ?? 50,
+        offset: params.offset ?? 0,
+        private_cloud: 'true'
+      })
+    }
     case 'lyric': {
       return req('/weapi/song/lyric', { id: params.id, lv: -1, kv: -1, tv: -1 })
     }
