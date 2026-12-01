@@ -1819,3 +1819,30 @@ img {
 .profile-actions { display: flex; align-items: center; gap: 10px; }
 .text-btn.danger { color: #ff6b81; }
 .login-hint-action { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* 登录方式切换与表单 */
+.login-tabs {
+  display: flex; gap: 6px; padding: 4px; margin: 0 auto 16px;
+  background: var(--panel); border-radius: 12px; max-width: 300px;
+}
+.login-tabs button {
+  flex: 1; height: 34px; border-radius: 9px; font-size: 13px; color: var(--dim);
+}
+.login-tabs button.on { background: var(--panel-2); color: var(--text); font-weight: 600; }
+.login-form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.login-input {
+  height: 46px; border-radius: 12px; padding: 0 14px; font-size: 15px;
+  color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  outline: none;
+}
+.login-input:focus { border-color: rgba(255, 90, 122, 0.55); }
+.login-input::placeholder { color: var(--faint); }
+.login-code-row { display: flex; gap: 8px; align-items: center; }
+.login-code-row .login-input { flex: 1; }
+.code-btn { flex: none; width: 108px; height: 46px; border-radius: 12px; font-size: 13px; }
+.btn-primary.full { flex: none; width: 100%; margin-top: 4px; }
+.login-tip { font-size: 11.5px; color: var(--faint); line-height: 1.6; }
+.login-error {
+  margin-top: 12px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px;
+  color: #ffb3c0; background: rgba(255, 90, 122, 0.12); border: 1px solid rgba(255, 90, 122, 0.25);
+}
