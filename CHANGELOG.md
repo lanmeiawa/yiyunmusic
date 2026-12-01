@@ -16,7 +16,7 @@
 - **下载 + MP3 开关**：保存到 Music 目录；开关打开时统一保存 MP3。
 - **全球电台**：RadioBrowser 数据源，热门台 + 按国家筛选 + 名称搜索。
 - **搜索增强**：歌手区块、歌名后内联歌手名、修复封面不显示。
-- **原生媒体会话**：MediaSessionCompat + 媒体通知，锁屏/通知栏/厂商灵动岛显示歌名歌手封面。
+- **原生媒体会话**：mediaPlayback 前台服务 + 完整 MediaSession（封面/时长/位置/动作），通知栏按钮走 transportControls；按 ColorOS 协议写入 lyricInfo，锁屏/媒体卡/厂商灵动岛可显示歌曲与歌词。
 - **桌面端不变**：本次只更新安卓端。
 
 [完整说明](docs/RELEASE-v2.7.0.md) · [下载](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.7.0)
