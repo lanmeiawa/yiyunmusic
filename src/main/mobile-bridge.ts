@@ -13,6 +13,7 @@ import http from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { app } from 'electron'
 import { callApi, getSongUrl } from './api'
+import { mergeCookie } from './store'
 
 let server: http.Server | null = null
 let port = 0
@@ -65,11 +66,22 @@ export function startMobileBridge(): void {
         const name = decodeURIComponent(url.pathname.slice(5))
         const params: Record<string, any> = {}
         url.searchParams.forEach((v, k) => { params[k] = v })
+        // 登录类接口会带回新 cookie：只在客户端会话下回传，且与客户端已有 cookie 合并
+        let freshCookie = ''
         const body = await callApi(
           name,
           params,
-          hasClientSession ? { cookie: clientCookie, persistCookie: false } : undefined
+          hasClientSession
+            ? { cookie: clientCookie, persistCookie: false, onCookie: (c) => { freshCookie = c } }
+            : undefined
         )
+        if (hasClientSession && freshCookie) {
+          const merged = mergeCookie(clientCookie, freshCookie)
+          if (body && typeof body === 'object' && !Array.isArray(body)) {
+            return sendJson(res, { ...body, cookie: merged })
+          }
+          return sendJson(res, { code: 200, data: body, cookie: merged })
+        }
         return sendJson(res, body)
       }
       if (url.pathname.startsWith('/audio/')) {
