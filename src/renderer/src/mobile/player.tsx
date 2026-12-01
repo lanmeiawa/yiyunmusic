@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { audioUrl, type Track } from './api'
+import { resolveAudioUrl } from './direct'
+import type { Track } from './api'
 
 export interface PlayerState {
   queue: Track[]
@@ -89,7 +90,7 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     const onErr = () => {
       setLoading(false)
       setPlaying(false)
-      setError('音频加载失败：可能该歌曲需要登录、有版权限制，或电脑端网络异常')
+      setError('音频加载失败：可能该歌曲需要登录、有版权限制，或当前网络异常')
     }
     audio.addEventListener('timeupdate', onTime)
     audio.addEventListener('loadedmetadata', onMeta)
@@ -122,16 +123,36 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     setDuration(0)
     setLoading(true)
     audio.pause()
-    audio.src = audioUrl(base, current.id)
-    audio.load()
-    const p = audio.play()
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
+    // 直连网易云取音源：可能要等接口，拿到再设 src
+    let cancelled = false
+    ;(async () => {
+      try {
+        const url = await resolveAudioUrl(current.id)
+        if (cancelled) return
+        if (!url) {
+          setError('这首歌暂时拿不到播放地址（可能需要会员）')
+          setLoading(false)
+          setPlaying(false)
+          return
+        }
+        audio.src = url
+        audio.load()
+        const p = audio.play()
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            setLoading(false)
+            setPlaying(false)
+          })
+        }
+        onPlayTrack?.(current)
+      } catch (e: any) {
+        if (cancelled) return
+        setError(e?.message || '获取播放地址失败')
         setLoading(false)
         setPlaying(false)
-      })
-    }
-    onPlayTrack?.(current)
+      }
+    })()
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, base])
 
