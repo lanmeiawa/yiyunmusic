@@ -1,35 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, getBase, loadRecent, pushRecent, saveAccountCookie, saveBase, type Profile, type Track } from './api'
+import { api, loadRecent, pushRecent, saveAccountCookie, type Profile, type Track } from './api'
 import { AppCtx, type Tab } from './context'
 import { PlayerProvider } from './player'
 import { PlayerView, MiniPlayer } from './PlayerView'
-import { DiscoverScreen, LoginScreen, MineScreen, PlaylistScreen, SearchScreen, SetupScreen } from './screens'
+import { DiscoverScreen, LoginScreen, MineScreen, PlaylistScreen, SearchScreen } from './screens'
 import { IconCompass, IconSearch, IconUser } from './ui'
 import './mobile.css'
 
 export default function App() {
-  const [base, setBase] = useState(() => getBase())
-
-  if (!base) {
-    return (
-      <SetupScreen
-        onDone={(v) => {
-          saveBase(v)
-          setBase(v)
-        }}
-      />
-    )
-  }
-
-  return (
-    <Shell
-      base={base}
-      onBaseChange={(v) => {
-        saveBase(v)
-        setBase(v)
-      }}
-    />
-  )
+  // 直连网易云，不再需要配置电脑端地址
+  return <Shell base="" onBaseChange={() => {}} />
 }
 
 function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
