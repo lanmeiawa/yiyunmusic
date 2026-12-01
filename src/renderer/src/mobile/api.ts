@@ -1,15 +1,12 @@
 /**
- * 手机端接口层
+ * 手机端数据层（直连网易云，不依赖电脑端）
  *
- * 手机端不跑 Node，所有数据都走桌面端在局域网里开出来的 HTTP 接口桥
- * （src/main/mobile-bridge.ts）：
- *   GET /ping                健康检查
- *   GET /api/<name>?params   等价于桌面端 callApi(name, params)
- *   GET /audio/<id>?level    302 跳真实音源，给 <audio> 用
+ * 界面层只认「接口名 + 参数」，具体怎么请求由 direct.ts 决定；
+ * 这里保留与旧版一致的导出，避免改动各页面。
  */
+import { directApi } from './direct'
+import { getCookie, saveCookie } from './session'
 
-export const API_KEY = 'yiyun.mobile.api'
-export const DEFAULT_BASE = 'http://127.0.0.1:31900'
 export const RECENT_KEY = 'yiyun.mobile.recent'
 export const HISTORY_KEY = 'yiyun.mobile.history'
 
@@ -40,7 +37,6 @@ export interface Playlist {
   coverImgUrl?: string
   trackCount?: number
   playCount?: number
-  specialType?: number
   creator?: { nickname?: string }
 }
 
@@ -51,97 +47,18 @@ export interface Profile {
   vipType?: number
 }
 
-/** 把用户随手输入的地址整理成 `http://host:port` */
-export function normalizeBase(raw: string): string {
-  let v = (raw || '').trim()
-  if (!v) return ''
-  if (!/^https?:\/\//i.test(v)) v = 'http://' + v
-  v = v.replace(/\/+$/, '')
+/**
+ * 统一的接口调用。
+ * 第一个参数保留（旧代码都传了 base），现在直连网易云，用不到。
+ */
+export async function api<T = any>(_base: string, name: string, params: Record<string, any> = {}): Promise<T> {
   try {
-    const u = new URL(v)
-    // 只填了 IP / 域名时补默认端口
-    if (!u.port && u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname))) {
-      v = `${u.protocol}//${u.host}:31900`
-    }
-    if (u.port === '80' && u.protocol === 'http:') v = `${u.protocol}//${u.hostname}`
-  } catch {
-    return ''
-  }
-  return v
-}
-
-export function getBase(): string {
-  try {
-    return normalizeBase(localStorage.getItem(API_KEY) || '')
-  } catch {
-    return ''
+    return (await directApi(name, params)) as T
+  } catch (e: any) {
+    throw new Error(e?.message || '网络请求失败，请检查网络后重试')
   }
 }
 
-export function saveBase(base: string): string {
-  const v = normalizeBase(base)
-  try {
-    if (v) localStorage.setItem(API_KEY, v)
-    else localStorage.removeItem(API_KEY)
-  } catch {
-    /* localStorage 不可用时仅内存生效 */
-  }
-  return v
-}
-
-/** 接口请求：统一超时 + 可读错误 */
-export async function api<T = any>(base: string, name: string, params: Record<string, any> = {}): Promise<T> {
-  const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
-  }
-  const url = `${base}/api/${encodeURIComponent(name)}${qs.toString() ? `?${qs.toString()}` : ''}`
-  // 手机端自己的登录态：随每个请求带给电脑端，电脑端只透传不落盘
-  // 始终带这个头（哪怕是空串）：告诉电脑端「用我自己的会话，别用桌面端的」
-  const headers: Record<string, string> = {
-    'X-Yiyun-Cookie': encodeURIComponent(getAccountCookie())
-  }
-  let res: Response
-  try {
-    res = await fetch(url, { headers, signal: AbortSignal.timeout(15000) })
-  } catch {
-    throw new Error('连接电脑端失败：请确认电脑上的 yiyunmusic 正在运行，手机与电脑在同一 Wi-Fi')
-  }
-  if (!res.ok) throw new Error(`接口 ${name} 请求失败（HTTP ${res.status}）`)
-  let body: any = null
-  try {
-    body = await res.json()
-  } catch {
-    throw new Error('电脑端返回的数据无法解析')
-  }
-  if (body && typeof body.code === 'number' && body.code >= 400) {
-    throw new Error(body.message || body.msg || `接口 ${name} 返回错误 ${body.code}`)
-  }
-  return body as T
-}
-
-export interface PingResult {
-  ok: boolean
-  app?: string
-  version?: string
-  name?: string
-}
-
-export async function ping(base: string): Promise<PingResult> {
-  const url = `${normalizeBase(base)}/ping`
-  let res: Response
-  try {
-    res = await fetch(url, { signal: AbortSignal.timeout(6000) })
-  } catch {
-    throw new Error('连不上，检查地址、端口和 Wi-Fi')
-  }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const data: any = await res.json().catch(() => null)
-  if (!data?.ok || data?.app !== 'yiyunmusic') throw new Error('这个地址不是 yiyunmusic 的接口桥')
-  return data
-}
-
-/** 歌曲统一成 Track */
 export function mapTrack(s: any): Track {
   return {
     id: s.id,
@@ -163,10 +80,6 @@ export function coverUrl(url?: string, size = 300): string {
   if (!url) return ''
   if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('file:')) return url
   return url.includes('?') ? url : `${url}?param=${size}y${size}`
-}
-
-export function audioUrl(base: string, id: number, level = 'exhigh'): string {
-  return `${base}/audio/${id}?level=${level}`
 }
 
 export function artistText(track: Track): string {
@@ -228,55 +141,48 @@ export function clearHistory(): void {
   }
 }
 
-/* ============ 手机端自己的登录态 ============ */
-
-export const COOKIE_KEY = 'yiyun.mobile.cookie'
-
-export function getAccountCookie(): string {
-  try {
-    return localStorage.getItem(COOKIE_KEY) || ''
-  } catch {
-    return ''
-  }
-}
+/* ============ 登录态 ============ */
 
 export function saveAccountCookie(cookie: string): void {
-  try {
-    if (cookie) localStorage.setItem(COOKIE_KEY, cookie)
-    else localStorage.removeItem(COOKIE_KEY)
-  } catch {
-    /* 隐私模式写不进去时忽略，下次仍需登录 */
-  }
+  saveCookie(cookie)
+}
+
+export function getAccountCookie(): string {
+  return getCookie()
 }
 
 /** 取二维码登录的 key */
-export async function qrKey(base: string): Promise<string> {
-  const res = await api<any>(base, 'login_qr_key', {})
+export async function qrKey(_base = ''): Promise<string> {
+  const res: any = await api('', 'login_qr_key', {})
   return res?.data?.unikey || ''
 }
 
 /** 用 key 生成二维码图片（dataURL） */
-export async function qrImage(base: string, key: string): Promise<string> {
-  const res = await api<any>(base, 'login_qr_create', { key, qrimg: 'true' })
-  return res?.data?.qrimg || ''
+export async function qrImage(_base: string, key: string): Promise<string> {
+  const QRCode = (await import('qrcode')).default
+  return QRCode.toDataURL(`https://music.163.com/login?codekey=${key}`, {
+    margin: 1,
+    width: 420,
+    color: { dark: '#000000', light: '#ffffff' }
+  })
 }
 
-/** 轮询扫码状态：800 过期 / 801 等待 / 802 已扫待确认 / 803 成功（含 cookie） */
-export async function qrCheck(base: string, key: string): Promise<any> {
-  return api<any>(base, 'login_qr_check', { key })
+/** 轮询扫码状态：800 过期 / 801 等待 / 802 已扫待确认 / 803 成功 */
+export async function qrCheck(_base: string, key: string): Promise<any> {
+  return api('', 'login_qr_check', { key })
 }
 
 /** 手机号 + 密码登录 */
-export async function loginByPassword(base: string, phone: string, password: string): Promise<any> {
-  return api<any>(base, 'login_cellphone', { phone, password, countrycode: '86' })
+export async function loginByPassword(_base: string, phone: string, password: string): Promise<any> {
+  return api('', 'login_cellphone', { phone, password, countrycode: '86' })
 }
 
 /** 手机号 + 短信验证码登录 */
-export async function loginByCaptcha(base: string, phone: string, captcha: string): Promise<any> {
-  return api<any>(base, 'login_cellphone', { phone, captcha, countrycode: '86' })
+export async function loginByCaptcha(_base: string, phone: string, captcha: string): Promise<any> {
+  return api('', 'login_cellphone', { phone, captcha, countrycode: '86' })
 }
 
-/** 发送短信验证码（ctcode 86 = 中国大陆） */
-export async function sendCaptcha(base: string, phone: string): Promise<any> {
-  return api<any>(base, 'captcha_sent', { phone, ctcode: '86' })
+/** 发送短信验证码 */
+export async function sendCaptcha(_base: string, phone: string): Promise<any> {
+  return api('', 'captcha_sent', { phone, ctcode: '86' })
 }
