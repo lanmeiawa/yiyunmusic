@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   api,
-  DEFAULT_BASE,
   coverUrl,
   loadHistory,
   loadRecent,
   pushHistory,
-  saveBase,
-  ping,
   type Playlist,
   type Track,
   artistText,
@@ -37,108 +34,6 @@ import {
   SectionTitle
 } from './ui'
 import { formatTime } from '../utils/lrc'
-
-/* ============================================================
- * 设置接口地址（首次启动 / 我的页里更换）
- * ============================================================ */
-export function SetupForm(props: {
-  initial?: string
-  submitLabel?: string
-  onSave: (base: string) => void
-  onCancel?: () => void
-}) {
-  const [addr, setAddr] = useState(props.initial || DEFAULT_BASE)
-  const [testing, setTesting] = useState(false)
-  const [ok, setOk] = useState(false)
-  const [msg, setMsg] = useState('')
-  const [error, setError] = useState('')
-
-  const test = async () => {
-    setTesting(true)
-    setOk(false)
-    setMsg('')
-    setError('')
-    try {
-      const r = await ping(addr)
-      setOk(true)
-      setMsg(`连接成功 · yiyunmusic ${r.version || ''}`)
-    } catch (e: any) {
-      setError(e?.message || '连接失败')
-    } finally {
-      setTesting(false)
-    }
-  }
-
-  const save = () => {
-    if (!addr.trim()) {
-      setError('请输入电脑端的接口地址')
-      return
-    }
-    props.onSave(saveBase(addr))
-  }
-
-  return (
-    <div className="setup-form">
-      <label className="field-label" htmlFor="api-addr">
-        电脑端接口地址
-      </label>
-      <input
-        id="api-addr"
-        className="setup-input"
-        value={addr}
-        inputMode="url"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-        placeholder="http://192.168.1.10:31900"
-        onChange={(e) => {
-          setAddr(e.target.value)
-          setOk(false)
-          setMsg('')
-          setError('')
-        }}
-      />
-      <p className="field-hint">
-        在电脑上打开 yiyunmusic，程序会自动在局域网开启接口（端口 31900）。手机与电脑连同一个 Wi-Fi 即可。
-      </p>
-
-      {msg && <p className="form-ok">✓ {msg}</p>}
-      {error && <p className="form-err">{error}</p>}
-
-      <div className="setup-actions">
-        <button className="ghost-btn setup-test" onClick={test} disabled={testing}>
-          {testing ? '测试中…' : '测试连接'}
-        </button>
-        <button className="primary-btn setup-save" onClick={save}>
-          {props.submitLabel || '保存并进入'}
-        </button>
-      </div>
-      {props.onCancel && (
-        <button className="text-btn" onClick={props.onCancel}>
-          取消
-        </button>
-      )}
-    </div>
-  )
-}
-
-export function SetupScreen(props: { onDone: (base: string) => void }) {
-  return (
-    <div className="setup-screen">
-      <div className="setup-logo">
-        <IconMusic size={34} />
-      </div>
-      <h1>yiyunmusic</h1>
-      <p className="setup-sub">手机端 · 与电脑端同步登录状态与曲库</p>
-      <div className="setup-card">
-        <SetupForm submitLabel="保存并进入" onSave={props.onDone} />
-      </div>
-      <p className="setup-foot">
-        提示：电脑端设置里可以看到当前局域网地址；若手机连不上，请检查防火墙是否放行 31900 端口。
-      </p>
-    </div>
-  )
-}
 
 /* ============================================================
  * 通用曲目行
@@ -210,7 +105,7 @@ export function DiscoverScreen() {
       )
     }
     if (rec.status === 'rejected' && per.status === 'rejected') {
-      setError((rec.reason as any)?.message || '推荐加载失败，请检查电脑端接口')
+      setError((rec.reason as any)?.message || '推荐加载失败，请检查网络后重试')
     }
     setLoading(false)
   }
@@ -245,7 +140,7 @@ export function DiscoverScreen() {
       <header className="page-head">
         <p className="page-greeting">{greeting}，欢迎回来</p>
         <h1>发现音乐</h1>
-        <p className="page-sub">推荐来自电脑端的账号，登录一次两边通用</p>
+        <p className="page-sub">登录后同步你的歌单与收藏</p>
       </header>
 
       {error && <ErrorBox message={error} onRetry={load} />}
@@ -285,7 +180,7 @@ export function DiscoverScreen() {
           ))}
         </div>
       ) : playlists.length === 0 ? (
-        <Empty title="暂无推荐歌单" hint="电脑端登录后可获得更准确的推荐" action={<button className="ghost-btn" onClick={load}><IconRefresh size={16} /> 刷新</button>} />
+        <Empty title="暂无推荐歌单" hint="登录后可获得更准确的推荐" action={<button className="ghost-btn" onClick={load}><IconRefresh size={16} /> 刷新</button>} />
       ) : (
         <div className="grid-cards">
           {playlists.map((pl) => (
@@ -384,7 +279,7 @@ export function SearchScreen() {
       setPlaylists([])
     }
     if (songRes.status === 'rejected' && plRes.status === 'rejected') {
-      setError((songRes.reason as any)?.message || '搜索失败，请检查电脑端接口')
+      setError((songRes.reason as any)?.message || '搜索失败，请检查网络后重试')
     }
     setLoading(false)
   }
@@ -815,7 +710,7 @@ export function LoginScreen({ onClose }: { onClose: () => void }) {
       <div className="login-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
         <h2>登录网易云</h2>
-        <p className="sheet-sub">登录态保存在这台手机上，与电脑端互不影响</p>
+        <p className="sheet-sub">登录态只保存在这台手机上</p>
 
         <div className="login-tabs">
           <button className={mode === 'qr' ? 'on' : ''} onClick={() => { setErr(''); setMode('qr') }}>扫码</button>
@@ -908,10 +803,9 @@ export function LoginScreen({ onClose }: { onClose: () => void }) {
 }
 
 export function MineScreen() {
-  const { base, profile, refreshProfile, recent, refreshRecent, openPlaylist, toast, changeBase, openLogin, logout } = useApp()
+  const { base, profile, refreshProfile, recent, refreshRecent, openPlaylist, toast, openLogin, logout } = useApp()
   const { playQueue, current, playing } = usePlayer()
   const [playlists, setPlaylists] = useState<Playlist[]>([])
-  const [editing, setEditing] = useState(false)
   const [loadingPl, setLoadingPl] = useState(false)
 
   useEffect(() => {
@@ -975,41 +869,11 @@ export function MineScreen() {
         </div>
       )}
 
-      <div className="server-row">
-        <div>
-          <span className="server-label">接口地址</span>
-          <code>{base}</code>
-        </div>
-        <button className="text-btn" onClick={() => setEditing(true)}>
-          更换
-        </button>
-      </div>
-
-      {editing && (
-        <div className="sheet-mask" onClick={() => setEditing(false)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" />
-            <h2>更换接口地址</h2>
-            <p className="sheet-sub">电脑端换网络后，IP 可能会变</p>
-            <SetupForm
-              initial={base}
-              submitLabel="保存"
-              onCancel={() => setEditing(false)}
-              onSave={(v) => {
-                changeBase(v)
-                setEditing(false)
-                toast('接口地址已保存')
-              }}
-            />
-          </div>
-        </div>
-      )}
-
       {profile && (
         <>
           <SectionTitle title="我的歌单" sub={loadingPl ? '加载中…' : `${playlists.length} 个`} />
           {playlists.length === 0 && !loadingPl ? (
-            <Empty title="还没有歌单" hint="在电脑端创建的歌单会出现在这里" />
+            <Empty title="还没有歌单" hint="登录后你的歌单会出现在这里" />
           ) : (
             <div className="h-scroll">
               {playlists.map((pl) => (
