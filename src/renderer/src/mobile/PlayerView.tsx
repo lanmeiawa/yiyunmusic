@@ -27,27 +27,7 @@ export function PlayerView() {
   const track = p.current
 
   useEffect(() => {
-    const cycleQuality = () => {
-    const idx = QUALITIES.findIndex((q) => q.key === quality)
-    const next = QUALITIES[(idx + 1) % QUALITIES.length]
-    setQuality(next.key)
-    setQ(next.key)
-    toast('播放/下载音质：' + next.label)
-  }
-
-  const onDownload = async () => {
-    if (!track || downloading) return
-    try {
-      const r = await downloadTrack(track, setDownloading)
-      setDownloading('')
-      toast('已保存：' + r.name)
-    } catch (e: any) {
-      setDownloading('')
-      toast(e?.message || '下载失败')
-    }
-  }
-
-  if (!track) {
+    if (!track) {
       setLyrics([])
       return
     }
@@ -84,6 +64,26 @@ export function PlayerView() {
     const top = elTop - wrap.clientHeight / 2 + el.clientHeight / 2
     wrap.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
   }, [activeIndex])
+
+  const cycleQuality = () => {
+    const idx = QUALITIES.findIndex((q) => q.key === quality)
+    const next = QUALITIES[(idx + 1) % QUALITIES.length]
+    setQuality(next.key)
+    setQ(next.key)
+    toast('播放/下载音质：' + next.label)
+  }
+
+  const onDownload = async () => {
+    if (!track || downloading) return
+    try {
+      const r = await downloadTrack(track, setDownloading)
+      setDownloading('')
+      toast('已保存：' + r.name)
+    } catch (e: any) {
+      setDownloading('')
+      toast(e?.message || '下载失败')
+    }
+  }
 
   if (!track) {
     return (
