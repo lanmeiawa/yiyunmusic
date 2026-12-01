@@ -3,9 +3,10 @@ package com.yiyun.mobile;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
@@ -13,9 +14,8 @@ import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 
-import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
-import androidx.media.app.NotificationCompat.MediaStyle;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -30,29 +30,42 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 安卓原生媒体会话：
- *  - MediaSessionCompat 让系统「媒体控制」认识当前播放内容（锁屏、通知栏、控制中心）
- *  - 厂商的灵动岛 / 流体云读的就是这套会话 + 媒体通知
- *  - 只负责元数据与远程控制，解码仍在 WebView（避免引入 ExoPlayer 增大体积）
+ * 安卓原生媒体会话（MediaSession）。
+ *
+ * 按平台文档做了这几件事：
+ *  1. MediaSessionCompat + 正确的 PlaybackState（播放状态 / 位置 / 速度 / 可执行动作）
+ *  2. 媒体通知（MediaStyle，绑定同一个 session token）—— Android 13+ 的媒体控制中心、
+ *     ColorOS 媒体卡、锁屏都从这里取信息
+ *  3. 通知栏按钮走广播 → session.transportControls，避免点一下只回到 App
+ *  4. MediaMetadata 里写入 ColorOS 识别的 lyricInfo（OPPO 锁屏歌词/媒体卡读取的字段）
+ *  5. 播放时启动 mediaPlayback 前台服务（Android 14 起媒体应用的硬性要求）
  */
 @CapacitorPlugin(name = "YiyunMedia")
 public class YiyunMediaPlugin extends Plugin {
 
-    private static final String CHANNEL_ID = "yiyun_playback";
-    private static final int NOTIFICATION_ID = 0x1001;
+    private static final int REQ_NOTIFICATION = 0x2101;
 
     private MediaSessionCompat session;
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
-    private Bitmap artwork;
     private String artworkUrl = "";
+    private int generation = 1;
     private String lastTitle = "";
     private String lastArtist = "";
+    private String lastAlbum = "";
+    private String lastLyricInfo = "";
+    private double lastDuration = 0;
+    private double lastPosition = 0;
+    private boolean lastPlaying = false;
+    private String lastMediaId = "";
 
     @Override
     public void load() {
         try {
             Context ctx = getContext();
             session = new MediaSessionCompat(ctx, "yiyunmusic");
+            session.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS
+                    | MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
+            session.setSessionActivity(MediaNotify.contentIntent(ctx));
             session.setCallback(new MediaSessionCompat.Callback() {
                 @Override
                 public void onPlay() {
@@ -88,9 +101,21 @@ public class YiyunMediaPlugin extends Plugin {
                 }
             });
             session.setActive(true);
+            MediaNotify.session = session;
             createChannel();
+            ensureNotificationPermission();
         } catch (Throwable ignored) {
-            // 任何异常都不能影响播放
+        }
+    }
+
+    private void ensureNotificationPermission() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33
+                    && ContextCompat.checkSelfPermission(getContext(), "android.permission.POST_NOTIFICATIONS")
+                    != PackageManager.PERMISSION_GRANTED) {
+                getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFICATION);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -103,9 +128,10 @@ public class YiyunMediaPlugin extends Plugin {
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "播放控制", NotificationManager.IMPORTANCE_LOW);
+                    MediaNotify.CHANNEL_ID, "播放控制", NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false);
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            ch.setSound(null, null);
             NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
@@ -118,20 +144,45 @@ public class YiyunMediaPlugin extends Plugin {
             String artist = call.getString("artist", "");
             String album = call.getString("album", "");
             String cover = call.getString("cover", "");
+            String lyricInfo = call.getString("lyricInfo", "");
+            String mediaId = call.getString("mediaId", "");
             double duration = call.getDouble("duration", 0.0);
             double position = call.getDouble("position", 0.0);
             boolean playing = call.getBoolean("playing", false);
 
+            // 真换曲才递增代次，同曲补信息不递增（ColorOS 用它判断歌词是否过期）
+            if (mediaId != null && !mediaId.isEmpty() && !mediaId.equals(lastMediaId)) {
+                if (!lastMediaId.isEmpty()) generation++;
+                lastMediaId = mediaId;
+            }
+
             lastTitle = title;
             lastArtist = artist;
+            lastAlbum = album;
+            lastDuration = duration;
+            lastPosition = position;
+            lastPlaying = playing;
+            if (lyricInfo != null && !lyricInfo.isEmpty()) lastLyricInfo = lyricInfo;
 
             MediaMetadataCompat.Builder md = new MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, lastMediaId)
                     .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
                     .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
                     .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, artist)
                     .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, (long) (duration * 1000));
-            if (artwork != null) {
-                md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artwork);
+            if (!cover.isEmpty()) {
+                md.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, cover);
+                md.putString(MediaMetadataCompat.METADATA_KEY_ART_URI, cover);
+            }
+            if (MediaNotify.artwork != null) {
+                md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, MediaNotify.artwork);
+                md.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, MediaNotify.artwork);
+            }
+            // OPPO ColorOS 锁屏歌词 / 媒体卡读取的自定义字段
+            if (!lastLyricInfo.isEmpty()) {
+                md.putString("lyricInfo", lastLyricInfo);
             }
             if (session != null) session.setMetadata(md.build());
 
@@ -146,11 +197,21 @@ public class YiyunMediaPlugin extends Plugin {
                             (long) (position * 1000), 1f);
             if (session != null) session.setPlaybackState(pb.build());
 
-            showNotification(title, artist, playing);
+            // 通知 + 前台服务
+            MediaNotify.title = title;
+            MediaNotify.artist = artist;
+            MediaNotify.playing = playing;
+            MediaNotify.artwork = artworkFromCache(cover);
+
+            Notification n = MediaNotify.build(getContext());
+            NotificationManagerCompat.from(getContext()).notify(MediaNotify.NOTIFICATION_ID, n);
+
+            if (playing) startForegroundService();
+            else stopForegroundServiceIfPaused();
 
             if (!cover.isEmpty() && !cover.equals(artworkUrl)) {
                 artworkUrl = cover;
-                loadArtwork(cover, duration, position, playing);
+                loadArtwork(cover);
             }
             call.resolve();
         } catch (Throwable t) {
@@ -158,69 +219,47 @@ public class YiyunMediaPlugin extends Plugin {
         }
     }
 
+    private Bitmap artworkFromCache(String cover) {
+        return cover != null && cover.equals(artworkUrl) ? MediaNotify.artwork : MediaNotify.artwork;
+    }
+
+    private void startForegroundService() {
+        try {
+            Intent i = new Intent(getContext(), YiyunMediaService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                getContext().startForegroundService(i);
+            } else {
+                getContext().startService(i);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void stopForegroundServiceIfPaused() {
+        try {
+            getContext().stopService(new Intent(getContext(), YiyunMediaService.class));
+        } catch (Throwable ignored) {
+        }
+    }
+
     @PluginMethod
     public void clear(PluginCall call) {
         try {
+            stopForegroundServiceIfPaused();
             if (session != null) {
                 session.setActive(false);
                 session.release();
                 session = null;
+                MediaNotify.session = null;
             }
-            NotificationManagerCompat.from(getContext()).cancel(NOTIFICATION_ID);
+            NotificationManagerCompat.from(getContext()).cancel(MediaNotify.NOTIFICATION_ID);
             call.resolve();
         } catch (Throwable t) {
             call.reject(t.getMessage());
         }
     }
 
-    private PendingIntent contentIntent() {
-        Context ctx = getContext();
-        Intent intent = new Intent(ctx, MainActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                : PendingIntent.FLAG_UPDATE_CURRENT;
-        return PendingIntent.getActivity(ctx, 0, intent, flags);
-    }
-
-    private void showNotification(String title, String artist, boolean playing) {
-        try {
-            Context ctx = getContext();
-            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_media_play)
-                    .setContentTitle(title)
-                    .setContentText(artist)
-                    .setContentIntent(contentIntent())
-                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setOnlyAlertOnce(true)
-                    .setShowWhen(false)
-                    .addAction(new NotificationCompat.Action(
-                            playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
-                            playing ? "暂停" : "播放",
-                            playIntent()));
-            if (artwork != null) b.setLargeIcon(artwork);
-
-            MediaStyle style = new MediaStyle().setShowActionsInCompactView(0);
-            if (session != null) style.setMediaSession(session.getSessionToken());
-            b.setStyle(style);
-
-            NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, b.build());
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /** 通知栏上的播放/暂停按钮：等同唤醒 App 里的同一操作 */
-    private PendingIntent playIntent() {
-        Context ctx = getContext();
-        Intent intent = new Intent(ctx, MainActivity.class);
-        intent.setAction("com.yiyun.mobile.TOGGLE");
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                : PendingIntent.FLAG_UPDATE_CURRENT;
-        return PendingIntent.getActivity(ctx, 1, intent, flags);
-    }
-
-    private void loadArtwork(final String url, final double duration, final double position, final boolean playing) {
+    private void loadArtwork(final String url) {
         pool.execute(new Runnable() {
             @Override
             public void run() {
@@ -234,18 +273,52 @@ public class YiyunMediaPlugin extends Plugin {
                     Bitmap bmp = BitmapFactory.decodeStream(in);
                     in.close();
                     if (bmp != null) {
-                        artwork = bmp;
+                        MediaNotify.artwork = bmp;
                         MediaMetadataCompat.Builder md = new MediaMetadataCompat.Builder()
+                                .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, lastMediaId)
                                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, lastTitle)
                                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, lastArtist)
-                                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, (long) (duration * 1000))
-                                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bmp);
+                                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, lastAlbum)
+                                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, url)
+                                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, (long) (lastDuration * 1000))
+                                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, bmp)
+                                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, bmp);
+                        if (!lastLyricInfo.isEmpty()) md.putString("lyricInfo", lastLyricInfo);
                         if (session != null) session.setMetadata(md.build());
-                        showNotification(lastTitle, lastArtist, playing);
+                        NotificationManagerCompat.from(getContext())
+                                .notify(MediaNotify.NOTIFICATION_ID, MediaNotify.build(getContext()));
                     }
                 } catch (Throwable ignored) {
                 }
             }
         });
+    }
+
+    /** 通知栏按钮的广播入口 */
+    public static class MediaActionReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            MediaSessionCompat s = MediaNotify.session;
+            if (s == null || intent == null) return;
+            String a = intent.getAction();
+            if (a == null) return;
+            switch (a) {
+                case "com.yiyun.mobile.TOGGLE":
+                    if (MediaNotify.playing) s.getController().getTransportControls().pause();
+                    else s.getController().getTransportControls().play();
+                    break;
+                case "com.yiyun.mobile.PREV":
+                    s.getController().getTransportControls().skipToPrevious();
+                    break;
+                case "com.yiyun.mobile.NEXT":
+                    s.getController().getTransportControls().skipToNext();
+                    break;
+                case "com.yiyun.mobile.STOP":
+                    s.getController().getTransportControls().stop();
+                    break;
+                default:
+                    break;
+            }
+        }
     }
 }
