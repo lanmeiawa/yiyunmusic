@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">yiyunmusic</string>
+    <string name="title_activity_main">yiyunmusic</string>
+    <string name="package_name">com.yiyun.mobile</string>
+    <string name="custom_url_scheme">com.yiyun.mobile</string>
+</resources>

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { resolveAudioUrl } from './direct'
+import { clearMediaSession, onMediaAction, updateMediaSession } from './media'
 import type { Track } from './api'
 
 export interface PlayerState {
@@ -127,7 +128,7 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     let cancelled = false
     ;(async () => {
       try {
-        const url = await resolveAudioUrl(current.id)
+        const url = current.streamUrl || (await resolveAudioUrl(current.id))
         if (cancelled) return
         if (!url) {
           setError('这首歌暂时拿不到播放地址（可能需要会员）')
@@ -201,6 +202,40 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     },
     [audio, current]
   )
+
+  // ===== 原生媒体会话：把播放内容同步到锁屏 / 通知栏 / 厂商灵动岛 =====
+  useEffect(() => {
+    updateMediaSession(current, playing, audio.currentTime || 0, audio.duration || 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id, playing])
+
+  useEffect(() => {
+    if (!playing) return
+    const t = window.setInterval(() => {
+      updateMediaSession(current, true, audio.currentTime || 0, audio.duration || 0)
+    }, 4000)
+    return () => window.clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, current?.id])
+
+  useEffect(() => {
+    const off = onMediaAction((action, pos) => {
+      if (action === 'play') {
+        if (audio.paused) toggle()
+      } else if (action === 'pause') {
+        if (!audio.paused) toggle()
+      } else if (action === 'next') next()
+      else if (action === 'prev') prev()
+      else if (action === 'seek' && typeof pos === 'number') {
+        audio.currentTime = Math.max(0, Math.min(pos, audio.duration || pos))
+      }
+    })
+    return () => {
+      off()
+      clearMediaSession()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const value: PlayerApi = {
     queue,

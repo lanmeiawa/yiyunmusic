@@ -4,6 +4,8 @@ import { useApp } from './context'
 import { usePlayer } from './player'
 import { IconChevronDown, IconNext, IconPause, IconPlay, IconPrev, NetImg } from './ui'
 import { LyricsScreen } from './LyricsScreen'
+import { downloadTrack } from './download'
+import { QUALITIES, getMp3Only, getQuality, qualityLabel, setMp3Only, setQuality, type Quality } from './prefs'
 import { computeWordProgress, findActiveIndex, formatTime, parseLyric } from '../utils/lrc'
 import type { LyricLine } from '../types'
 
@@ -11,18 +13,41 @@ import type { LyricLine } from '../types'
  * 全屏播放器 + 歌词
  * ============================================================ */
 export function PlayerView() {
-  const { base, setPlayerOpen } = useApp()
+  const { base, setPlayerOpen, toast } = useApp()
   const p = usePlayer()
   const [lyrics, setLyrics] = useState<LyricLine[]>([])
   const [lyricMsg, setLyricMsg] = useState('')
   const [lyricsOpen, setLyricsOpen] = useState(false)
+  const [quality, setQ] = useState<Quality>(() => getQuality())
+  const [mp3Only, setMp3] = useState(() => getMp3Only())
+  const [downloading, setDownloading] = useState('')
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const lineRefs = useRef<Array<HTMLDivElement | null>>([])
 
   const track = p.current
 
   useEffect(() => {
-    if (!track) {
+    const cycleQuality = () => {
+    const idx = QUALITIES.findIndex((q) => q.key === quality)
+    const next = QUALITIES[(idx + 1) % QUALITIES.length]
+    setQuality(next.key)
+    setQ(next.key)
+    toast('播放/下载音质：' + next.label)
+  }
+
+  const onDownload = async () => {
+    if (!track || downloading) return
+    try {
+      const r = await downloadTrack(track, setDownloading)
+      setDownloading('')
+      toast('已保存：' + r.name)
+    } catch (e: any) {
+      setDownloading('')
+      toast(e?.message || '下载失败')
+    }
+  }
+
+  if (!track) {
       setLyrics([])
       return
     }
@@ -159,6 +184,24 @@ export function PlayerView() {
             style={{ ['--played' as any]: `${p.duration ? Math.min(100, (p.time / p.duration) * 100) : 0}%` } as any}
           />
           <span className="time-total">{formatTime(p.duration)}</span>
+        </div>
+
+        <div className="player-tools">
+          <button className="tool-chip" onClick={cycleQuality}>音质 · {qualityLabel(quality)}</button>
+          <button
+            className={`tool-chip ${mp3Only ? 'on' : ''}`}
+            onClick={() => {
+              const v = !mp3Only
+              setMp3Only(v)
+              setMp3(v)
+              toast(v ? '下载将保存为 MP3' : '下载保留原始格式')
+            }}
+          >
+            MP3 {mp3Only ? '开' : '关'}
+          </button>
+          <button className={`tool-chip ${downloading ? 'busy' : ''}`} onClick={onDownload}>
+            {downloading || '下载'}
+          </button>
         </div>
 
         <div className="player-controls">

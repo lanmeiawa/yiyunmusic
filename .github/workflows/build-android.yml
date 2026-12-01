@@ -43,8 +43,10 @@ jobs:
       - name: Build mobile web assets
         run: npm run build:mobile
 
-      - name: Add Android platform
-        run: npx cap add android
+      - name: Ensure Android platform
+        run: |
+          # android/ 已随仓库提交（含原生媒体会话插件），只在缺失时补建
+          if [ ! -d android ]; then npx cap add android; fi
 
       - name: Sync web assets
         run: npx cap sync android

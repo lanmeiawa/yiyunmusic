@@ -4,7 +4,8 @@ import { AppCtx, type Tab } from './context'
 import { PlayerProvider } from './player'
 import { PlayerView, MiniPlayer } from './PlayerView'
 import { DiscoverScreen, LoginScreen, MineScreen, PlaylistScreen, SearchScreen } from './screens'
-import { IconCompass, IconSearch, IconUser } from './ui'
+import { RadioScreen } from './RadioScreen'
+import { IconCompass, IconRadio, IconSearch, IconUser } from './ui'
 import './mobile.css'
 
 export default function App() {
@@ -97,6 +98,7 @@ function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
   const tabs: Array<{ id: Tab; label: string; icon: JSX.Element }> = [
     { id: 'discover', label: '发现', icon: <IconCompass size={22} /> },
     { id: 'search', label: '搜索', icon: <IconSearch size={22} /> },
+    { id: 'radio', label: '电台', icon: <IconRadio size={22} /> },
     { id: 'mine', label: '我的', icon: <IconUser size={22} /> }
   ]
 
@@ -114,6 +116,8 @@ function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
               <DiscoverScreen />
             ) : tab === 'search' ? (
               <SearchScreen />
+            ) : tab === 'radio' ? (
+              <RadioScreen />
             ) : (
               <MineScreen />
             )}

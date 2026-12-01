@@ -29,6 +29,8 @@ export interface Track {
   duration: number
   fee?: number
   alias?: string[]
+  /** 电台直播流地址：有它就跳过取音源 */
+  streamUrl?: string
 }
 
 export interface Playlist {

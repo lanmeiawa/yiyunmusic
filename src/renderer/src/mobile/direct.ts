@@ -6,6 +6,7 @@
  */
 import { weapi } from './weapi'
 import { getCookie, mergeCookie, saveCookie } from './session'
+import { getQuality } from './prefs'
 
 /** 发请求并自动维护 cookie（登录成功后服务端会下发 Set-Cookie） */
 async function req<T = any>(path: string, data: Record<string, any> = {}): Promise<T> {
@@ -119,7 +120,7 @@ export async function directApi(name: string, params: Record<string, any> = {}):
 }
 
 /** 取一首歌的播放地址（https，WebView 里可直接播放） */
-export async function resolveAudioUrl(id: number, level = 'exhigh'): Promise<string> {
+export async function resolveAudioUrl(id: number, level: string = getQuality()): Promise<string> {
   const body: any = await directApi('song_url', { id, level })
   const url = body?.data?.[0]?.url || ''
   return url ? url.replace(/^http:\/\//, 'https://') : ''

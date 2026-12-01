@@ -1,0 +1,16 @@
+{
+	"appId": "com.yiyun.mobile",
+	"appName": "yiyunmusic",
+	"webDir": "dist-mobile",
+	"android": {
+		"allowMixedContent": true
+	},
+	"plugins": {
+		"CapacitorHttp": {
+			"enabled": true
+		}
+	},
+	"server": {
+		"androidScheme": "https"
+	}
+}

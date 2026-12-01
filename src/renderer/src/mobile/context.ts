@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Profile, Track } from './api'
 
-export type Tab = 'discover' | 'search' | 'mine'
+export type Tab = 'discover' | 'search' | 'radio' | 'mine'
 
 export interface AppCtxValue {
   base: string

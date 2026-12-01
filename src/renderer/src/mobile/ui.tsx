@@ -188,3 +188,13 @@ export function SectionTitle(props: { title: string; sub?: string; extra?: React
     </div>
   )
 }
+
+export function IconRadio({ size = 22 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}>
+      <circle cx="12" cy="12" r="2.2" />
+      <path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 15.8a5.4 5.4 0 0 0 0-7.6" />
+      <path d="M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 18.8a9.6 9.6 0 0 0 0-13.6" />
+    </svg>
+  )
+}
