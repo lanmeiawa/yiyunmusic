@@ -1784,3 +1784,38 @@ img {
     font-size: 17px;
   }
 }
+
+/* ============ 扫码登录 ============ */
+.login-sheet {
+  width: 100%;
+  max-width: 520px;
+  border-radius: 24px 24px 0 0;
+  background: #16121f;
+  border: 1px solid var(--line);
+  border-bottom: none;
+  padding: 8px 18px calc(22px + var(--safe-bottom));
+  animation: sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  text-align: center;
+}
+.login-sheet h2 { font-size: 18px; margin: 6px 0 4px; }
+.sheet-sub { font-size: 12px; color: var(--dim); margin-bottom: 14px; }
+.qr-box {
+  width: 208px; height: 208px; margin: 0 auto 12px;
+  border-radius: 16px; background: #fff; display: grid; place-items: center; overflow: hidden;
+}
+.qr-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.qr-placeholder { font-size: 12px; color: #5b5b66; padding: 0 14px; line-height: 1.6; }
+.qr-status { font-size: 12.5px; color: var(--dim); min-height: 20px; margin-bottom: 14px; }
+.login-actions { display: flex; gap: 10px; }
+.btn-primary {
+  flex: 1; height: 44px; border-radius: 22px; font-size: 14px; font-weight: 600;
+  color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2));
+}
+.btn-primary.small { flex: none; height: 34px; padding: 0 16px; font-size: 12.5px; border-radius: 17px; }
+.btn-ghost {
+  flex: 1; height: 44px; border-radius: 22px; font-size: 14px;
+  color: var(--text); background: var(--panel); border: 1px solid var(--line);
+}
+.profile-actions { display: flex; align-items: center; gap: 10px; }
+.text-btn.danger { color: #ff6b81; }
+.login-hint-action { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
