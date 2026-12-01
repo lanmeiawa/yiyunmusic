@@ -100,6 +100,11 @@ public class YiyunMediaPlugin extends Plugin {
                     notifyListeners("mediaAction", o);
                 }
             });
+            // 声明这是本地媒体播放：系统媒体卡/媒体按键才会把它当成正规播放器
+            session.setPlaybackToLocal(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
             session.setActive(true);
             MediaNotify.session = session;
             createChannel();
@@ -294,31 +299,4 @@ public class YiyunMediaPlugin extends Plugin {
         });
     }
 
-    /** 通知栏按钮的广播入口 */
-    public static class MediaActionReceiver extends BroadcastReceiver {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            MediaSessionCompat s = MediaNotify.session;
-            if (s == null || intent == null) return;
-            String a = intent.getAction();
-            if (a == null) return;
-            switch (a) {
-                case "com.yiyun.mobile.TOGGLE":
-                    if (MediaNotify.playing) s.getController().getTransportControls().pause();
-                    else s.getController().getTransportControls().play();
-                    break;
-                case "com.yiyun.mobile.PREV":
-                    s.getController().getTransportControls().skipToPrevious();
-                    break;
-                case "com.yiyun.mobile.NEXT":
-                    s.getController().getTransportControls().skipToNext();
-                    break;
-                case "com.yiyun.mobile.STOP":
-                    s.getController().getTransportControls().stop();
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
 }
