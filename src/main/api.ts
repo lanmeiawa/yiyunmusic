@@ -229,14 +229,21 @@ export async function checkApiHealth(): Promise<any> {
  * - 默认 15s 超时；网络层错误自动重试（指数退避，最多 2 次）
  * - 统一返回 body（含 code），失败时抛出带 code/message 的结构化错误
  */
-export async function callApi(name: string, params: Record<string, any> = {}): Promise<any> {
+/** 调用方自带 cookie 时用它，且不写回桌面端的登录态（手机端独立账号） */
+export interface CallOptions {
+  cookie?: string
+  /** false 表示不把响应里的新 cookie 合并进桌面端存储 */
+  persistCookie?: boolean
+}
+
+export async function callApi(name: string, params: Record<string, any> = {}, opts?: CallOptions): Promise<any> {
   const fn = getApiMap()[name]
   if (!fn) throw new Error(`未知接口: ${name}`)
 
   // 搜索类接口统一节流，避免并发/连发被判定「操作频繁」
   if (/^(search|cloudsearch|search_suggest)/.test(name)) await throttleSearch()
   const merged = normalizeParams(name, params)
-  const cookie = getCookie()
+  const cookie = opts?.cookie !== undefined ? opts.cookie : getCookie()
   if (cookie && merged.cookie === undefined) merged.cookie = cookie
   if (merged.timeout === undefined) merged.timeout = DEFAULT_TIMEOUT
 
@@ -251,7 +258,8 @@ export async function callApi(name: string, params: Record<string, any> = {}): P
     try {
       const res: any = await fn(merged)
       // 合并 cookie（登录相关接口会返回新 cookie）
-      if (res?.cookie) {
+      // 手机端带自己的 cookie 时不要把结果写回桌面端
+      if (res?.cookie && opts?.persistCookie !== false) {
         const next = mergeCookie(getCookie(), res.cookie)
         if (next && next !== getCookie()) setCookie(next)
       }
@@ -428,15 +436,15 @@ export async function doLogout() {
 }
 
 /** 获取歌曲播放地址（带会员 cookie，v1 接口可指定音质） */
-export async function getSongUrl(id: number, level: string = 'exhigh') {
+export async function getSongUrl(id: number, level: string = 'exhigh', cookie?: string) {
   let body: any
   try {
-    body = await callApi('song_url_v1', { id, level })
+    body = await callApi('song_url_v1', { id, level }, cookie !== undefined ? { cookie, persistCookie: false } : undefined)
   } catch (e: any) {
     // 网易云偶尔对未知 IP 触发风控（-460），降级用 song_url 再试一次
     console.warn('[songUrl] v1 失败，尝试降级接口:', e?.message || e)
     try {
-      body = await callApi('song_url', { id })
+      body = await callApi('song_url', { id }, cookie !== undefined ? { cookie, persistCookie: false } : undefined)
     } catch {
       throw new Error('播放地址获取失败，可能是网络环境被网易云临时限制，请稍后重试')
     }
