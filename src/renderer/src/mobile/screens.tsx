@@ -16,7 +16,10 @@ import {
   qrKey,
   qrImage,
   qrCheck,
-  saveAccountCookie
+  saveAccountCookie,
+  loginByPassword,
+  loginByCaptcha,
+  sendCaptcha
 } from './api'
 import { useApp } from './context'
 import { usePlayer } from './player'
@@ -645,14 +648,24 @@ export function PlaylistScreen() {
 /* ============================================================
  * 我的
  * ============================================================ */
-/** 扫码登录：二维码由电脑端的接口桥生成，登录成功后 cookie 存在手机上 */
+/** 登录弹层：扫码 / 手机号密码 / 手机号验证码（全部走网易云真实接口） */
 export function LoginScreen({ onClose }: { onClose: () => void }) {
   const { base, refreshProfile, toast } = useApp()
+  const [mode, setMode] = useState<'qr' | 'pwd' | 'sms'>('qr')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  // 扫码
   const [img, setImg] = useState('')
   const [phase, setPhase] = useState<'loading' | 'waiting' | 'scanned' | 'expired' | 'error'>('loading')
-  const [msg, setMsg] = useState('')
   const pollRef = useRef<number | null>(null)
   const aliveRef = useRef(true)
+
+  // 表单
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [countdown, setCountdown] = useState(0)
 
   const clearPoll = () => {
     if (pollRef.current) {
@@ -661,11 +674,35 @@ export function LoginScreen({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const start = async () => {
+  /** 把接口返回码翻译成人话 */
+  const describe = (res: any) => {
+    const c = Number(res?.code)
+    if (c === 501) return '账号不存在，请检查手机号'
+    if (c === 502) return '密码错误，请重新输入'
+    if (c === 503) return '验证码错误或已过期'
+    if (c === 509) return '操作过于频繁，请稍后再试'
+    if (c === 400) return '手机号格式不正确'
+    if (c === 250) return '需要人机验证，请稍后重试或改用扫码登录'
+    return res?.message || res?.msg || '登录失败，请重试'
+  }
+
+  /** 登录成功：保存手机自己的登录凭证 */
+  const finish = async (res: any) => {
+    if (Number(res?.code) === 200 && res?.cookie) {
+      saveAccountCookie(res.cookie)
+      await refreshProfile()
+      toast('登录成功')
+      onClose()
+      return
+    }
+    setErr(describe(res))
+  }
+
+  const startQr = async () => {
     clearPoll()
     setPhase('loading')
     setImg('')
-    setMsg('')
+    setErr('')
     try {
       const key = await qrKey(base)
       if (!key) throw new Error('二维码生成失败，请稍后重试')
@@ -674,77 +711,197 @@ export function LoginScreen({ onClose }: { onClose: () => void }) {
       if (!dataUrl) throw new Error('二维码图片获取失败')
       setImg(dataUrl)
       setPhase('waiting')
-
       pollRef.current = window.setInterval(async () => {
         try {
           const res = await qrCheck(base, key)
-          const code = Number(res?.code)
           if (!aliveRef.current) return
-          if (code === 800) {
+          const c = Number(res?.code)
+          if (c === 800) {
             clearPoll()
             setPhase('expired')
-          } else if (code === 802) {
+          } else if (c === 802) {
             setPhase('scanned')
-          } else if (code === 803) {
+          } else if (c === 803) {
             clearPoll()
-            // 关键：把手机自己的 cookie 留在本机
             saveAccountCookie(res?.cookie || '')
             await refreshProfile()
             toast('登录成功')
             onClose()
           }
         } catch {
-          /* 单次轮询失败忽略，下一轮继续 */
+          /* 单次轮询失败忽略 */
         }
       }, 2200)
     } catch (e: any) {
       setPhase('error')
-      setMsg(e?.message || '登录失败')
+      setErr(e?.message || '二维码生成失败')
     }
   }
 
   useEffect(() => {
     aliveRef.current = true
-    start()
+    if (mode === 'qr') startQr()
     return () => {
       aliveRef.current = false
       clearPoll()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base])
+  }, [base, mode])
+
+  // 短信倒计时
+  useEffect(() => {
+    if (countdown <= 0) return
+    const t = window.setTimeout(() => setCountdown((v) => v - 1), 1000)
+    return () => window.clearTimeout(t)
+  }, [countdown])
+
+  const phoneOk = /^1[3-9]\d{9}$/.test(phone.trim())
+
+  const submitPassword = async () => {
+    if (busy) return
+    setErr('')
+    if (!phoneOk) return setErr('请输入正确的手机号')
+    if (!password) return setErr('请输入密码')
+    setBusy(true)
+    try {
+      const res = await loginByPassword(base, phone.trim(), password)
+      await finish(res)
+    } catch (e: any) {
+      setErr(e?.message || '登录失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendCode = async () => {
+    if (busy || countdown > 0) return
+    setErr('')
+    if (!phoneOk) return setErr('请输入正确的手机号')
+    setBusy(true)
+    try {
+      const res = await sendCaptcha(base, phone.trim())
+      const c = Number(res?.code)
+      if (c === 200) {
+        setCountdown(60)
+        toast('验证码已发送')
+      } else {
+        setErr(describe(res))
+      }
+    } catch (e: any) {
+      setErr(e?.message || '发送失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitCaptcha = async () => {
+    if (busy) return
+    setErr('')
+    if (!phoneOk) return setErr('请输入正确的手机号')
+    if (!/^\d{4,6}$/.test(code.trim())) return setErr('请输入收到的验证码')
+    setBusy(true)
+    try {
+      const res = await loginByCaptcha(base, phone.trim(), code.trim())
+      await finish(res)
+    } catch (e: any) {
+      setErr(e?.message || '登录失败')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="sheet-mask login-mask" onClick={onClose}>
       <div className="login-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <h2>扫码登录</h2>
-        <p className="sheet-sub">用网易云音乐 App 扫描，登录态保存在这台手机上</p>
+        <h2>登录网易云</h2>
+        <p className="sheet-sub">登录态保存在这台手机上，与电脑端互不影响</p>
 
-        <div className="qr-box">
-          {img && phase !== 'expired' ? (
-            <img src={img} alt="登录二维码" />
-          ) : phase === 'loading' ? (
-            <div className="qr-placeholder">二维码生成中…</div>
-          ) : phase === 'error' ? (
-            <div className="qr-placeholder">{msg || '生成失败'}</div>
-          ) : (
-            <div className="qr-placeholder">二维码已过期</div>
-          )}
+        <div className="login-tabs">
+          <button className={mode === 'qr' ? 'on' : ''} onClick={() => { setErr(''); setMode('qr') }}>扫码</button>
+          <button className={mode === 'pwd' ? 'on' : ''} onClick={() => { setErr(''); setMode('pwd') }}>密码</button>
+          <button className={mode === 'sms' ? 'on' : ''} onClick={() => { setErr(''); setMode('sms') }}>验证码</button>
         </div>
 
-        <div className="qr-status">
-          {phase === 'waiting' && '等待扫码…'}
-          {phase === 'scanned' && '已扫码，请在手机上确认登录'}
-          {phase === 'expired' && '二维码 3 分钟内有效，请刷新'}
-          {phase === 'error' && '请检查与电脑端的连接后重试'}
-        </div>
+        {err && <div className="login-error">{err}</div>}
 
-        <div className="login-actions">
-          <button className="btn-ghost" onClick={start} disabled={phase === 'loading'}>
-            刷新二维码
-          </button>
-          <button className="btn-primary" onClick={onClose}>稍后再说</button>
-        </div>
+        {mode === 'qr' && (
+          <>
+            <div className="qr-box">
+              {img && phase !== 'expired' ? (
+                <img src={img} alt="登录二维码" />
+              ) : phase === 'loading' ? (
+                <div className="qr-placeholder">二维码生成中…</div>
+              ) : (
+                <div className="qr-placeholder">二维码已过期</div>
+              )}
+            </div>
+            <div className="qr-status">
+              {phase === 'waiting' && '等待扫码…'}
+              {phase === 'scanned' && '已扫码，请在手机上确认登录'}
+              {phase === 'expired' && '二维码 3 分钟内有效，请刷新'}
+            </div>
+            <div className="login-actions">
+              <button className="btn-ghost" onClick={startQr} disabled={phase === 'loading'}>刷新二维码</button>
+              <button className="btn-primary" onClick={onClose}>稍后再说</button>
+            </div>
+          </>
+        )}
+
+        {mode === 'pwd' && (
+          <div className="login-form">
+            <input
+              className="login-input"
+              inputMode="tel"
+              placeholder="手机号"
+              value={phone}
+              maxLength={11}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+            />
+            <input
+              className="login-input"
+              type="password"
+              placeholder="密码"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button className="btn-primary full" disabled={busy} onClick={submitPassword}>
+              {busy ? '登录中…' : '登录'}
+            </button>
+            <p className="login-tip">密码只用于向网易云换取登录凭证，不会保存在手机上。</p>
+          </div>
+        )}
+
+        {mode === 'sms' && (
+          <div className="login-form">
+            <input
+              className="login-input"
+              inputMode="tel"
+              placeholder="手机号"
+              value={phone}
+              maxLength={11}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+            />
+            <div className="login-code-row">
+              <input
+                className="login-input"
+                inputMode="numeric"
+                placeholder="验证码"
+                value={code}
+                maxLength={6}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              />
+              <button className="btn-ghost code-btn" disabled={busy || countdown > 0} onClick={sendCode}>
+                {countdown > 0 ? `${countdown}s` : '获取验证码'}
+              </button>
+            </div>
+            <button className="btn-primary full" disabled={busy} onClick={submitCaptcha}>
+              {busy ? '登录中…' : '登录'}
+            </button>
+            <p className="login-tip">未注册的手机号将自动创建网易云账号。</p>
+          </div>
+        )}
+
       </div>
     </div>
   )
