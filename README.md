@@ -94,26 +94,26 @@
 
 ## 最近更新
 
-**v2.6.0** —— 手机端支持独立扫码登录：用自己的网易云账号扫码，登录态只保存在手机上，与电脑端互不影响；未登录也能先听。
+**v2.7.0** —— 手机端新增「手机号 + 密码」「手机号 + 验证码」登录，和扫码并列，全部调用网易云真实接口；密码不落盘，登录态仍只保存在手机上。
 
 更早的版本见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 下载
 
-Windows 和 Linux 现在放在**同一个发布页**，进去按系统挑就行：[v2.6.0 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.6.0)。
+Windows 和 Linux 现在放在**同一个发布页**，进去按系统挑就行：[v2.7.0 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.7.0)。
 
 ### Windows（10 / 11 x64）
 
-- **yiyunmusic-Setup-2.6.0.exe** —— 安装版（可自定义安装目录、自动创建快捷方式）
-- **yiyunmusic-portable-2.6.0.exe** —— 便携版，免安装，双击即用
+- **yiyunmusic-Setup-2.7.0.exe** —— 安装版（可自定义安装目录、自动创建快捷方式）
+- **yiyunmusic-portable-2.7.0.exe** —— 便携版，免安装，双击即用
 
 > 安装新版时会自动迁移旧版的登录态与个性化设置，无需重新扫码登录。登录凭证（Cookie）已加密存储，不再明文落盘。
 
 ### Linux（x64）
 
-- **yiyunmusic-2.6.0-x86_64.AppImage** —— Arch / 通用，`chmod +x` 后双击即可运行
-- **yiyunmusic-2.6.0-amd64.deb** —— Ubuntu / Debian，`sudo apt install ./yiyunmusic-2.6.0-amd64.deb`
-- **yiyunmusic-2.6.0-x64.tar.gz** —— 通用便携版，解压后运行 `./yiyunmusic`
+- **yiyunmusic-2.7.0-x86_64.AppImage** —— Arch / 通用，`chmod +x` 后双击即可运行
+- **yiyunmusic-2.7.0-amd64.deb** —— Ubuntu / Debian，`sudo apt install ./yiyunmusic-2.7.0-amd64.deb`
+- **yiyunmusic-2.7.0-x64.tar.gz** —— 通用便携版，解压后运行 `./yiyunmusic`
 
 ## 使用方法
 
