@@ -3,12 +3,12 @@
 buildscript {
     
     repositories {
-        // 国内镜像：避免 Maven Central 在共享 runner 上限流（429）
+        google()
+        mavenCentral()
+        // 国内镜像仅作兜底：前面仓库可用时不会走到这里
         maven { url 'https://maven.aliyun.com/repository/public' }
         maven { url 'https://maven.aliyun.com/repository/google' }
         maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-        google()
-        mavenCentral()
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.7.2'
@@ -23,13 +23,9 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
-        // 国内镜像：避免 Maven Central 在共享 runner 上限流（429）
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
         google()
         mavenCentral()
-        // 国内镜像：避免 Maven Central 在共享 runner 上限流（429）
+        // 国内镜像仅作兜底：前面仓库可用时不会走到这里
         maven { url 'https://maven.aliyun.com/repository/public' }
         maven { url 'https://maven.aliyun.com/repository/google' }
         maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
