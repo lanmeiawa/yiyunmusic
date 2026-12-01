@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // 原生媒体会话（锁屏 / 通知栏 / 厂商灵动岛）
         registerPlugin(YiyunMediaPlugin.class);
+        registerPlugin(YiyunPlayerPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
