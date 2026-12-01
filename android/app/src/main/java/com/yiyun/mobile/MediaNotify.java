@@ -1,0 +1,86 @@
+package com.yiyun.mobile;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.support.v4.media.session.MediaSessionCompat;
+
+import androidx.core.app.NotificationCompat;
+import androidx.media.app.NotificationCompat.MediaStyle;
+
+/**
+ * 媒体通知构建器：插件与前台服务共用，保证两边指向同一个通知与同一个 MediaSession。
+ */
+public final class MediaNotify {
+
+    public static final int NOTIFICATION_ID = 0x1001;
+    public static final String CHANNEL_ID = "yiyun_playback";
+
+    /** 由插件在 load() 时写入，供 MediaStyle 绑定 */
+    static MediaSessionCompat session;
+
+    /** 当前展示内容，供前台服务重建通知 */
+    static String title = "";
+    static String artist = "";
+    static boolean playing = false;
+    static Bitmap artwork;
+
+    private MediaNotify() {
+    }
+
+    static PendingIntent contentIntent(Context ctx) {
+        Intent intent = new Intent(ctx, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+        return PendingIntent.getActivity(ctx, 0, intent, flags);
+    }
+
+    static PendingIntent toggleIntent(Context ctx) {
+        return actionIntent(ctx, "com.yiyun.mobile.TOGGLE", 1);
+    }
+
+    /** 通知栏按钮 → 广播 → MediaSession transportControls → 回传 JS */
+    static PendingIntent actionIntent(Context ctx, String action, int code) {
+        Intent intent = new Intent(ctx, YiyunMediaPlugin.MediaActionReceiver.class);
+        intent.setAction(action);
+        intent.setPackage(ctx.getPackageName());
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+        return PendingIntent.getBroadcast(ctx, code, intent, flags);
+    }
+
+    public static Notification build(Context ctx) {
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle(title.isEmpty() ? "yiyunmusic" : title)
+                .setContentText(artist)
+                .setContentIntent(contentIntent(ctx))
+                .setDeleteIntent(actionIntent(ctx, "com.yiyun.mobile.STOP", 4))
+                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOnlyAlertOnce(true)
+                .setOngoing(playing)
+                .setShowWhen(false)
+                .addAction(new NotificationCompat.Action(android.R.drawable.ic_media_previous, "上一首",
+                        actionIntent(ctx, "com.yiyun.mobile.PREV", 2)))
+                .addAction(new NotificationCompat.Action(
+                        playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                        playing ? "暂停" : "播放",
+                        toggleIntent(ctx)))
+                .addAction(new NotificationCompat.Action(android.R.drawable.ic_media_next, "下一首",
+                        actionIntent(ctx, "com.yiyun.mobile.NEXT", 3)));
+
+        if (artwork != null) b.setLargeIcon(artwork);
+
+        MediaStyle style = new MediaStyle().setShowActionsInCompactView(0, 1, 2);
+        if (session != null) style.setMediaSession(session.getSessionToken());
+        b.setStyle(style);
+        return b.build();
+    }
+}
