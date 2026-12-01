@@ -17,6 +17,7 @@ interface NativePlayerPlugin {
     album: string
     cover: string
   }): Promise<void>
+  setQueue(options: { items: Array<{ url: string; id: string; title: string; artist: string; album: string; cover: string }>; startIndex: number; position: number }): Promise<void>
   pause(): Promise<void>
   resume(): Promise<void>
   seek(options: { position: number }): Promise<void>
