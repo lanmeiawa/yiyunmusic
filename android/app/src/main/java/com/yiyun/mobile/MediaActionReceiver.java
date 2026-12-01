@@ -3,6 +3,7 @@ package com.yiyun.mobile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.support.v4.media.session.MediaControllerCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 
@@ -21,7 +22,7 @@ public class MediaActionReceiver extends BroadcastReceiver {
         MediaSessionCompat session = MediaNotify.session;
         if (session == null || intent == null || intent.getAction() == null) return;
 
-        MediaSessionCompat.TransportControls tc = session.getController().getTransportControls();
+        MediaControllerCompat.TransportControls tc = session.getController().getTransportControls();
         switch (intent.getAction()) {
             case MediaNotify.ACTION_TOGGLE:
                 if (MediaNotify.playing) tc.pause();
