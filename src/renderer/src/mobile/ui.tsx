@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 /* ===== 图标 ===== */
@@ -123,6 +123,8 @@ export function IconTrash({ size = 18 }: IconProps) {
 export function NetImg(props: { src?: string; alt?: string; className?: string; style?: CSSProperties; round?: boolean }) {
   const [failed, setFailed] = useState(false)
   const { src, alt = '', className = '', style, round } = props
+  // 列表复用组件时 src 会变，失败标记必须跟着重置，否则会一直显示占位图
+  useEffect(() => setFailed(false), [src])
   if (!src || failed) {
     return (
       <div className={`img-fallback ${round ? 'round' : ''} ${className}`} style={style} aria-label={alt}>
