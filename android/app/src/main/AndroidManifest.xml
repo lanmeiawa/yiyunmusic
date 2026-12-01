@@ -39,7 +39,7 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver
-            android:name=".YiyunMediaPlugin$MediaActionReceiver"
+            android:name=".MediaActionReceiver"
             android:exported="false" />
 
         <!-- 让 ColorOS 的媒体历史/媒体卡不按未知播放器过滤 -->
