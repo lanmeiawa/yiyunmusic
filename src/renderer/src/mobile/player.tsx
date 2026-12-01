@@ -42,6 +42,8 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
   const [error, setError] = useState('')
   // 每次点播都 +1，保证「同一首歌再点一次」也能重新开始
   const [playToken, setPlayToken] = useState(0)
+  const timeRef = useRef(0)
+  useEffect(() => { timeRef.current = time }, [time])
 
   const indexRef = useRef(-1)
   const queueRef = useRef<Track[]>([])
@@ -255,6 +257,10 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
         setPlaying(!!s.playing)
         if (typeof s.position === 'number') setTime(s.position)
         if (typeof s.duration === 'number' && s.duration > 0) setDuration(s.duration)
+        if (s.mediaId && current && s.mediaId !== String(current.id)) {
+          const i = queueRef.current.findIndex((t) => String(t.id) === s.mediaId)
+          if (i >= 0) setIndex(i)
+        }
         setLoading(!!s.buffering)
       } catch {
         /* 单次失败忽略 */
@@ -267,6 +273,52 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
       window.clearInterval(timer)
     }
   }, [native])
+
+  // 把整个队列塞给 ExoPlayer：系统媒体卡才会出现「上一首 / 下一首」
+  useEffect(() => {
+    if (!native || queue.length < 2) return
+    let cancelled = false
+    ;(async () => {
+      const items: Array<{ url: string; id: string; title: string; artist: string; album: string; cover: string }> = []
+      const limit = Math.min(queue.length, 30)
+      for (let i = 0; i < limit; i += 4) {
+        const chunk = queue.slice(i, i + 4)
+        const done = await Promise.all(
+          chunk.map(async (t) => {
+            let url = t.streamUrl || ''
+            if (!url) {
+              try {
+                url = await resolveAudioUrl(t.id)
+              } catch {
+                url = ''
+              }
+            }
+            return {
+              url,
+              id: String(t.id),
+              title: t.name,
+              artist: t.artists?.map((a) => a.name).join(' / ') || '',
+              album: t.album?.name || '',
+              cover: t.album?.picUrl || ''
+            }
+          })
+        )
+        if (cancelled) return
+        items.push(...done.filter((x) => !!x.url))
+      }
+      if (cancelled || items.length === 0) return
+      const idx = Math.max(0, items.findIndex((x) => x.id === String(current?.id)))
+      try {
+        await native.setQueue({ items, startIndex: idx, position: timeRef.current || 0 })
+      } catch {
+        /* 失败不影响当前播放 */
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue, native])
 
   const value: PlayerApi = {
     queue,
