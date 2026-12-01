@@ -265,3 +265,18 @@ export async function qrImage(base: string, key: string): Promise<string> {
 export async function qrCheck(base: string, key: string): Promise<any> {
   return api<any>(base, 'login_qr_check', { key })
 }
+
+/** 手机号 + 密码登录 */
+export async function loginByPassword(base: string, phone: string, password: string): Promise<any> {
+  return api<any>(base, 'login_cellphone', { phone, password, countrycode: '86' })
+}
+
+/** 手机号 + 短信验证码登录 */
+export async function loginByCaptcha(base: string, phone: string, captcha: string): Promise<any> {
+  return api<any>(base, 'login_cellphone', { phone, captcha, countrycode: '86' })
+}
+
+/** 发送短信验证码（ctcode 86 = 中国大陆） */
+export async function sendCaptcha(base: string, phone: string): Promise<any> {
+  return api<any>(base, 'captcha_sent', { phone, ctcode: '86' })
+}
