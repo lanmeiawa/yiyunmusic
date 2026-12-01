@@ -100,11 +100,8 @@ public class YiyunMediaPlugin extends Plugin {
                     notifyListeners("mediaAction", o);
                 }
             });
-            // 声明这是本地媒体播放：系统媒体卡/媒体按键才会把它当成正规播放器
-            session.setPlaybackToLocal(new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build());
+            // 声明这是本地媒体播放（流类型 MUSIC）：系统媒体卡/媒体按键才会把它当成正规播放器
+            session.setPlaybackToLocal(android.media.AudioManager.STREAM_MUSIC);
             session.setActive(true);
             MediaNotify.session = session;
             createChannel();
