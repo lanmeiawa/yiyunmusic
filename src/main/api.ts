@@ -20,6 +20,9 @@ function getApiMap(): Record<string, ApiFn> {
   if (!apiMapCache) {
     const m = loadNcm()
     apiMapCache = {
+      // 手机号登录（密码 / 短信验证码）与发送验证码
+      login_cellphone: m.login_cellphone,
+      captcha_sent: m.captcha_sent,
       login_qr_key: m.login_qr_key,
       login_qr_create: m.login_qr_create,
       login_qr_check: m.login_qr_check,
@@ -234,6 +237,8 @@ export interface CallOptions {
   cookie?: string
   /** false 表示不把响应里的新 cookie 合并进桌面端存储 */
   persistCookie?: boolean
+  /** 拿到响应里的原始新 cookie（登录接口会返回），用于回传给手机端 */
+  onCookie?: (raw: string) => void
 }
 
 export async function callApi(name: string, params: Record<string, any> = {}, opts?: CallOptions): Promise<any> {
@@ -259,9 +264,12 @@ export async function callApi(name: string, params: Record<string, any> = {}, op
       const res: any = await fn(merged)
       // 合并 cookie（登录相关接口会返回新 cookie）
       // 手机端带自己的 cookie 时不要把结果写回桌面端
-      if (res?.cookie && opts?.persistCookie !== false) {
-        const next = mergeCookie(getCookie(), res.cookie)
-        if (next && next !== getCookie()) setCookie(next)
+      if (res?.cookie) {
+        if (opts?.onCookie) opts.onCookie(String(res.cookie))
+        if (opts?.persistCookie !== false) {
+          const next = mergeCookie(getCookie(), res.cookie)
+          if (next && next !== getCookie()) setCookie(next)
+        }
       }
       if (merged.domain) {
         preferredHost = merged.domain
