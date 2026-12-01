@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
 
 import androidx.core.app.NotificationCompat;
+
 import androidx.media.app.NotificationCompat.MediaStyle;
 
 /**
@@ -18,6 +20,13 @@ public final class MediaNotify {
 
     public static final int NOTIFICATION_ID = 0x1001;
     public static final String CHANNEL_ID = "yiyun_playback";
+
+    static final String ACTION_TOGGLE = "com.yiyun.mobile.TOGGLE";
+    static final String ACTION_PLAY = "com.yiyun.mobile.PLAY";
+    static final String ACTION_PAUSE = "com.yiyun.mobile.PAUSE";
+    static final String ACTION_NEXT = "com.yiyun.mobile.NEXT";
+    static final String ACTION_PREV = "com.yiyun.mobile.PREV";
+    static final String ACTION_STOP = "com.yiyun.mobile.STOP";
 
     /** 由插件在 load() 时写入，供 MediaStyle 绑定 */
     static MediaSessionCompat session;
@@ -41,12 +50,20 @@ public final class MediaNotify {
     }
 
     static PendingIntent toggleIntent(Context ctx) {
-        return actionIntent(ctx, "com.yiyun.mobile.TOGGLE", 1);
+        return actionIntent(ctx, ACTION_TOGGLE, 1);
     }
 
-    /** 通知栏按钮 → 广播 → MediaSession transportControls → 回传 JS */
+    /**
+     * 通知栏/系统媒体卡的按钮统一用 MediaButtonReceiver 生成，
+     * 事件会转给当前活跃的 MediaSession（也就是我们的 session），
+     * 再经 Callback 回传给 JS 执行真正的播放控制。
+     */
+    /**
+     * 通知栏/锁屏按钮 → 显式广播到 MediaActionReceiver → transportControls → 回传 JS。
+     * 不走 MediaButtonReceiver（它依赖 MediaBrowserService，本项目没有）。
+     */
     static PendingIntent actionIntent(Context ctx, String action, int code) {
-        Intent intent = new Intent(ctx, YiyunMediaPlugin.MediaActionReceiver.class);
+        Intent intent = new Intent(ctx, MediaActionReceiver.class);
         intent.setAction(action);
         intent.setPackage(ctx.getPackageName());
         int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
@@ -61,20 +78,20 @@ public final class MediaNotify {
                 .setContentTitle(title.isEmpty() ? "yiyunmusic" : title)
                 .setContentText(artist)
                 .setContentIntent(contentIntent(ctx))
-                .setDeleteIntent(actionIntent(ctx, "com.yiyun.mobile.STOP", 4))
+                .setDeleteIntent(actionIntent(ctx, ACTION_STOP, 4))
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOnlyAlertOnce(true)
                 .setOngoing(playing)
                 .setShowWhen(false)
                 .addAction(new NotificationCompat.Action(android.R.drawable.ic_media_previous, "上一首",
-                        actionIntent(ctx, "com.yiyun.mobile.PREV", 2)))
+                        actionIntent(ctx, ACTION_PREV, 2)))
                 .addAction(new NotificationCompat.Action(
                         playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
                         playing ? "暂停" : "播放",
                         toggleIntent(ctx)))
                 .addAction(new NotificationCompat.Action(android.R.drawable.ic_media_next, "下一首",
-                        actionIntent(ctx, "com.yiyun.mobile.NEXT", 3)));
+                        actionIntent(ctx, ACTION_NEXT, 3)));
 
         if (artwork != null) b.setLargeIcon(artwork);
 
