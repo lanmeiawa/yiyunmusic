@@ -14,6 +14,8 @@ export interface AppCtxValue {
   toast: (msg: string) => void
   profile: Profile | null
   refreshProfile: () => void
+  openLogin: () => void
+  logout: () => void
   recent: Track[]
   refreshRecent: () => void
   playerOpen: boolean
