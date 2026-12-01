@@ -120,6 +120,51 @@ public class YiyunPlayerPlugin extends Plugin {
         });
     }
 
+    /** 把整个播放队列交给 ExoPlayer：有相邻曲目，系统媒体卡才会出现上一首/下一首 */
+    @PluginMethod
+    public void setQueue(PluginCall call) {
+        final com.getcapacitor.JSArray arr = call.getArray("items");
+        final int startIndex = call.getInt("startIndex", 0);
+        final double position = call.getDouble("position", 0.0);
+        if (arr == null || arr.length() == 0) {
+            call.reject("队列为空");
+            return;
+        }
+        onMain(() -> {
+            try {
+                ExoPlayer p = PlaybackHolder.player;
+                if (p == null) {
+                    call.reject("播放器还没准备好");
+                    return;
+                }
+                java.util.List<androidx.media3.common.MediaItem> list = new java.util.ArrayList<>();
+                for (int i = 0; i < arr.length(); i++) {
+                    org.json.JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    list.add(PlaybackHolder.buildItem(
+                            o.optString("url", ""),
+                            o.optString("id", ""),
+                            o.optString("title", ""),
+                            o.optString("artist", ""),
+                            o.optString("album", ""),
+                            o.optString("cover", "")));
+                }
+                if (list.isEmpty()) {
+                    call.reject("队列为空");
+                    return;
+                }
+                int idx = Math.max(0, Math.min(startIndex, list.size() - 1));
+                p.setMediaItems(list, idx, (long) (position * 1000));
+                p.prepare();
+                p.play();
+                call.resolve();
+                emitState();
+            } catch (Throwable t) {
+                call.reject("设置队列失败: " + t.getMessage());
+            }
+        });
+    }
+
     @PluginMethod
     public void pause(PluginCall call) {
         onMain(() -> {
