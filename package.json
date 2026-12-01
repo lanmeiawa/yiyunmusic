@@ -19,6 +19,7 @@
     "ffmpeg-static": "5.2.0",
     "hls.js": "^1.7.4",
     "NeteaseCloudMusicApi": "^4.34.1",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sherpa-onnx": "^1.13.4"
@@ -28,6 +29,7 @@
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^7.6.11",
     "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
