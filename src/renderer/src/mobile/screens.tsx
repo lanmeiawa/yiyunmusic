@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   api,
   DEFAULT_BASE,
@@ -12,7 +12,11 @@ import {
   type Track,
   artistText,
   clearRecent,
-  clearHistory
+  clearHistory,
+  qrKey,
+  qrImage,
+  qrCheck,
+  saveAccountCookie
 } from './api'
 import { useApp } from './context'
 import { usePlayer } from './player'
@@ -641,8 +645,113 @@ export function PlaylistScreen() {
 /* ============================================================
  * 我的
  * ============================================================ */
+/** 扫码登录：二维码由电脑端的接口桥生成，登录成功后 cookie 存在手机上 */
+export function LoginScreen({ onClose }: { onClose: () => void }) {
+  const { base, refreshProfile, toast } = useApp()
+  const [img, setImg] = useState('')
+  const [phase, setPhase] = useState<'loading' | 'waiting' | 'scanned' | 'expired' | 'error'>('loading')
+  const [msg, setMsg] = useState('')
+  const pollRef = useRef<number | null>(null)
+  const aliveRef = useRef(true)
+
+  const clearPoll = () => {
+    if (pollRef.current) {
+      window.clearInterval(pollRef.current)
+      pollRef.current = null
+    }
+  }
+
+  const start = async () => {
+    clearPoll()
+    setPhase('loading')
+    setImg('')
+    setMsg('')
+    try {
+      const key = await qrKey(base)
+      if (!key) throw new Error('二维码生成失败，请稍后重试')
+      const dataUrl = await qrImage(base, key)
+      if (!aliveRef.current) return
+      if (!dataUrl) throw new Error('二维码图片获取失败')
+      setImg(dataUrl)
+      setPhase('waiting')
+
+      pollRef.current = window.setInterval(async () => {
+        try {
+          const res = await qrCheck(base, key)
+          const code = Number(res?.code)
+          if (!aliveRef.current) return
+          if (code === 800) {
+            clearPoll()
+            setPhase('expired')
+          } else if (code === 802) {
+            setPhase('scanned')
+          } else if (code === 803) {
+            clearPoll()
+            // 关键：把手机自己的 cookie 留在本机
+            saveAccountCookie(res?.cookie || '')
+            await refreshProfile()
+            toast('登录成功')
+            onClose()
+          }
+        } catch {
+          /* 单次轮询失败忽略，下一轮继续 */
+        }
+      }, 2200)
+    } catch (e: any) {
+      setPhase('error')
+      setMsg(e?.message || '登录失败')
+    }
+  }
+
+  useEffect(() => {
+    aliveRef.current = true
+    start()
+    return () => {
+      aliveRef.current = false
+      clearPoll()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base])
+
+  return (
+    <div className="sheet-mask login-mask" onClick={onClose}>
+      <div className="login-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-handle" />
+        <h2>扫码登录</h2>
+        <p className="sheet-sub">用网易云音乐 App 扫描，登录态保存在这台手机上</p>
+
+        <div className="qr-box">
+          {img && phase !== 'expired' ? (
+            <img src={img} alt="登录二维码" />
+          ) : phase === 'loading' ? (
+            <div className="qr-placeholder">二维码生成中…</div>
+          ) : phase === 'error' ? (
+            <div className="qr-placeholder">{msg || '生成失败'}</div>
+          ) : (
+            <div className="qr-placeholder">二维码已过期</div>
+          )}
+        </div>
+
+        <div className="qr-status">
+          {phase === 'waiting' && '等待扫码…'}
+          {phase === 'scanned' && '已扫码，请在手机上确认登录'}
+          {phase === 'expired' && '二维码 3 分钟内有效，请刷新'}
+          {phase === 'error' && '请检查与电脑端的连接后重试'}
+        </div>
+
+        <div className="login-actions">
+          <button className="btn-ghost" onClick={start} disabled={phase === 'loading'}>
+            刷新二维码
+          </button>
+          <button className="btn-primary" onClick={onClose}>稍后再说</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function MineScreen() {
-  const { base, profile, refreshProfile, recent, refreshRecent, openPlaylist, toast, changeBase } = useApp()
+  const { base, profile, refreshProfile, recent, refreshRecent, openPlaylist, toast, changeBase, openLogin, logout } = useApp()
   const { playQueue, current, playing } = usePlayer()
   const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [editing, setEditing] = useState(false)
@@ -687,17 +796,25 @@ export function MineScreen() {
           </div>
           <div className="sync-badge">
             <span className="dot" />
-            {profile ? `登录状态与电脑端同步 · ID ${profile.userId}` : '登录状态与电脑端同步'}
+            {profile ? `手机独立登录 · ID ${profile.userId}` : '未登录 · 登录后同步个人歌单'}
           </div>
         </div>
-        <button className="icon-btn" onClick={refreshProfile} title="刷新登录状态">
-          <IconRefresh size={18} />
-        </button>
+        {profile ? (
+          <div className="profile-actions">
+            <button className="icon-btn" onClick={refreshProfile} title="刷新资料">
+              <IconRefresh size={18} />
+            </button>
+            <button className="text-btn danger" onClick={logout}>退出</button>
+          </div>
+        ) : (
+          <button className="text-btn" onClick={openLogin}>登录</button>
+        )}
       </div>
 
       {!profile && (
-        <div className="login-hint">
-          手机端不做扫码登录。请在电脑端 yiyunmusic 里登录网易云账号，点右上角刷新即可同步。
+        <div className="login-hint login-hint-action">
+          <div>还没登录。登录后可同步自己的歌单与收藏，登录态只保存在这台手机上。</div>
+          <button className="btn-primary small" onClick={openLogin}>扫码登录</button>
         </div>
       )}
 
