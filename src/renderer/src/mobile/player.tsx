@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { resolveAudioUrl } from './direct'
-import { clearMediaSession, onMediaAction, updateMediaSession } from './media'
 import { nativePlayer } from './nativePlayer'
 import type { Track } from './api'
 
@@ -231,57 +230,6 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     },
     [audio, current, native]
   )
-
-  // ===== 原生媒体会话：把播放内容同步到锁屏 / 通知栏 / 厂商灵动岛 =====
-  useEffect(() => {
-    updateMediaSession(current, playing, audio.currentTime || 0, audio.duration || 0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, playing])
-
-  useEffect(() => {
-    if (!playing) return
-    const t = window.setInterval(() => {
-      updateMediaSession(current, true, audio.currentTime || 0, audio.duration || 0)
-    }, 4000)
-    return () => window.clearInterval(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, current?.id])
-
-  useEffect(() => {
-    const off = onMediaAction((action, pos) => {
-      if (action === 'play') {
-        if (audio.paused) toggle()
-      } else if (action === 'pause') {
-        if (!audio.paused) toggle()
-      } else if (action === 'next') next()
-      else if (action === 'prev') prev()
-      else if (action === 'seek' && typeof pos === 'number') {
-        audio.currentTime = Math.max(0, Math.min(pos, audio.duration || pos))
-      }
-    })
-    return () => {
-      off()
-      clearMediaSession()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    if (!native) return
-    let handle: { remove: () => void } | null = null
-    native
-      .addListener('playerState', (s) => {
-        setPlaying(!!s.playing)
-        if (typeof s.position === 'number') setTime(s.position)
-        if (typeof s.duration === 'number' && s.duration > 0) setDuration(s.duration)
-        setLoading(!!s.buffering)
-      })
-      .then((h) => {
-        handle = h
-      })
-      .catch(() => {})
-    return () => handle?.remove()
-  }, [native])
 
   const value: PlayerApi = {
     queue,
