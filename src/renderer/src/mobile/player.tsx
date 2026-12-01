@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { resolveAudioUrl } from './direct'
 import { clearMediaSession, onMediaAction, updateMediaSession } from './media'
+import { nativePlayer } from './nativePlayer'
 import type { Track } from './api'
 
 export interface PlayerState {
@@ -49,6 +50,10 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
   useEffect(() => {
     queueRef.current = queue
   }, [queue])
+
+  // APK 内用原生 ExoPlayer（系统媒体卡/锁屏才会认），浏览器仍用 <audio>
+  const native = useMemo(() => nativePlayer(), [])
+  const useNative = !!native
 
   const audio = useMemo(() => {
     const el = new Audio()
@@ -136,6 +141,20 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
           setPlaying(false)
           return
         }
+        if (native) {
+          await native.play({
+            url,
+            id: String(current.id),
+            title: current.name,
+            artist: current.artists?.map((a) => a.name).join(' / ') || '',
+            album: current.album?.name || '',
+            cover: current.album?.picUrl || ''
+          })
+          if (cancelled) return
+          setLoading(false)
+          onPlayTrack?.(current)
+          return
+        }
         audio.src = url
         audio.load()
         const p = audio.play()
@@ -159,6 +178,11 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
 
   const toggle = useCallback(() => {
     if (!current) return
+    if (native) {
+      if (playing) native.pause().catch(() => {})
+      else native.resume().catch(() => {})
+      return
+    }
     if (audio.paused) {
       const p = audio.play()
       if (p && typeof p.catch === 'function') p.catch(() => setError('无法播放，请再点一次播放按钮'))
@@ -185,22 +209,27 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
   }, [audio])
 
   const prev = useCallback(() => {
-    if (audio.currentTime > 4) {
-      audio.currentTime = 0
+      if (native && playing && time > 4) {
+      native.seek({ position: 0 }).catch(() => {})
       return
     }
     if (indexRef.current > 0) setIndex(indexRef.current - 1)
-    else audio.currentTime = 0
-  }, [audio])
+    else if (!native) audio.currentTime = 0
+  }, [audio, native, playing, time])
 
   const seek = useCallback(
     (t: number) => {
       if (!current) return
+      if (native) {
+        native.seek({ position: t }).catch(() => {})
+        setTime(t)
+        return
+      }
       const dur = isFinite(audio.duration) ? audio.duration : 0
       audio.currentTime = Math.max(0, Math.min(dur || t, t))
       setTime(audio.currentTime)
     },
-    [audio, current]
+    [audio, current, native]
   )
 
   // ===== 原生媒体会话：把播放内容同步到锁屏 / 通知栏 / 厂商灵动岛 =====
@@ -236,6 +265,23 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (!native) return
+    let handle: { remove: () => void } | null = null
+    native
+      .addListener('playerState', (s) => {
+        setPlaying(!!s.playing)
+        if (typeof s.position === 'number') setTime(s.position)
+        if (typeof s.duration === 'number' && s.duration > 0) setDuration(s.duration)
+        setLoading(!!s.buffering)
+      })
+      .then((h) => {
+        handle = h
+      })
+      .catch(() => {})
+    return () => handle?.remove()
+  }, [native])
 
   const value: PlayerApi = {
     queue,
