@@ -45,11 +45,14 @@
 查了资料后确认了一件事：**OPPO 的「流体云卡片」属于泛在服务框架，需要 UPK 工程+服务端配合，普通播放器走不通**；但 ColorOS 的**媒体卡、锁屏歌词、控制中心**读的是标准 **MediaSession + `MediaMetadata["lyricInfo"]`**，这也是各家「灵动岛类」UI 的通用入口。所以这一版按这条通路重做了原生层：
 
 - **前台媒体服务**：新增 `mediaPlayback` 类型的前台服务（Android 14 起媒体应用的硬性要求），播放时保活、暂停时停止，系统才认「正在播放」；
+- **声明本地播放**：`setPlaybackToLocal(STREAM_MUSIC)`，系统才会把本应用当成正规播放器参与媒体按键路由；
 - **完整的 MediaSession**：标题、歌手、专辑、封面（URI + 位图双写）、时长、当前位置、播放速度、可执行动作；音频焦点与锁屏控制都走标准接口；
-- **通知按钮走 `transportControls`**：上一首/播放暂停/下一首不再只是「点一下回到 App」，而是真正控制播放；
+- **通知按钮修好了**：上一首/播放暂停/下一首改成显式广播 → `transportControls`，真正控制播放（之前点了只会回到 App，等于没反应）；
 - **ColorOS 歌词协议**：把当前歌词按 OPPO 的 `lyricInfo` 格式（`songName` / `artist` / `songId` / `lyric` / `translationLyric` / `trackKey` / `sessionGeneration`）写进 MediaMetadata，ColorOS 的锁屏歌词页可以直接消费；
 - **`OPLUS_MEDIA_HISTORY` 声明**：避免部分 ColorOS 版本把未知播放器过滤出媒体管线；
 - **通知权限**：Android 13+ 首次播放会请求通知权限（拒绝也不影响播放，只是没有媒体卡）。
+
+> **关于「流体云 media 卡片」**：查过 OPPO 官方文档，那套 `media` 模板属于「泛在服务」（Pantanal DevStudio / UPK 工程），需要 `config.json`、`card-config.json`、服务 ID 和 OPPO 分配的意图，还要走服务审核，**普通 APK 接不进去**；它本身也只是控制面板，音频仍由宿主 App 播放。第三方播放器在 ColorOS 上能落地的入口是**系统媒体卡 / 锁屏 / 控制中心**，这一版就是按这条标准通路补齐的。
 
 > 说明：音频解码仍在 WebView 内完成，原生层负责媒体会话、前台服务与通知。这样包体只有 4.3MB；换成 ExoPlayer 会多出几 MB 且需要重写播放队列，这一版没做。
 
