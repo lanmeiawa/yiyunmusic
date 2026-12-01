@@ -4,7 +4,6 @@ import { useApp } from './context'
 import { usePlayer } from './player'
 import { IconChevronDown, IconNext, IconPause, IconPlay, IconPrev, NetImg } from './ui'
 import { LyricsScreen } from './LyricsScreen'
-import { setMediaLyric } from './media'
 import { downloadTrack } from './download'
 import { QUALITIES, getMp3Only, getQuality, qualityLabel, setMp3Only, setQuality, type Quality } from './prefs'
 import { computeWordProgress, findActiveIndex, formatTime, parseLyric } from '../utils/lrc'
@@ -40,8 +39,6 @@ export function PlayerView() {
         if (!alive) return
         const lines = parseLyric(r?.lrc?.lyric || '', r?.tlyric?.lyric || undefined, r?.klyric?.lyric || undefined)
         setLyrics(lines)
-        // 交给原生媒体会话，ColorOS 锁屏歌词/媒体卡用得上
-        setMediaLyric(track.id, r?.lrc?.lyric || '', r?.tlyric?.lyric || '')
         if (!lines.length) setLyricMsg(r?.nolyric ? '纯音乐，请欣赏' : '暂无歌词')
       })
       .catch((e: any) => {
