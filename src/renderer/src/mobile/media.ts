@@ -16,6 +16,9 @@ interface YiyunMediaPlugin {
     duration: number
     position: number
     playing: boolean
+    mediaId?: string
+    /** ColorOS 锁屏歌词协议：MediaMetadata["lyricInfo"] 的 JSON 字符串 */
+    lyricInfo?: string
   }): Promise<void>
   clear(): Promise<void>
   addListener(
@@ -36,6 +39,13 @@ function nativePlugin(): YiyunMediaPlugin | null {
 
 const plugin = nativePlugin()
 
+/** 当前歌词（由播放页在取到歌词后写入，随下一次会话更新一起发出） */
+let lyricCache: { trackId: number; lyric: string; translation: string } = { trackId: 0, lyric: '', translation: '' }
+
+export function setMediaLyric(trackId: number, lyric: string, translation: string): void {
+  lyricCache = { trackId, lyric: lyric || '', translation: translation || '' }
+}
+
 export function hasNativeMedia(): boolean {
   return !!plugin
 }
@@ -47,15 +57,36 @@ export function updateMediaSession(track: Track | undefined, playing: boolean, p
     plugin.clear().catch(() => {})
     return
   }
+  const artist = track.artists?.map((a) => a.name).join(' / ') || ''
+  const hasLyric = lyricCache.trackId === track.id && !!lyricCache.lyric
+  const lyricInfo = hasLyric
+    ? JSON.stringify({
+        songName: track.name,
+        artist,
+        songId: String(track.id),
+        album: track.album?.name || '',
+        lyricType: 0,
+        lyric: lyricCache.lyric,
+        translationLyric: lyricCache.translation || undefined,
+        noLyric: false,
+        provider: 'com.yiyun.mobile',
+        source: 'com.yiyun.mobile-v2',
+        trackKey: `${track.id}|${track.name}|${artist}|${Math.round((duration || track.duration / 1000 || 0) / 1000)}`,
+        sessionGeneration: Math.max(1, Math.abs(track.id) % 100000)
+      })
+    : ''
+
   plugin
     .update({
       title: track.name,
-      artist: track.artists?.map((a) => a.name).join(' / ') || '',
+      artist,
       album: track.album?.name || '',
       cover: track.album?.picUrl || '',
       duration: duration || track.duration / 1000 || 0,
       position: position || 0,
-      playing
+      playing,
+      mediaId: String(track.id),
+      lyricInfo
     })
     .catch(() => {})
 }
