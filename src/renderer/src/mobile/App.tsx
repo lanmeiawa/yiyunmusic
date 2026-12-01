@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, getBase, loadRecent, pushRecent, saveBase, type Profile, type Track } from './api'
+import { api, getBase, loadRecent, pushRecent, saveAccountCookie, saveBase, type Profile, type Track } from './api'
 import { AppCtx, type Tab } from './context'
 import { PlayerProvider } from './player'
 import { PlayerView, MiniPlayer } from './PlayerView'
-import { DiscoverScreen, MineScreen, PlaylistScreen, SearchScreen, SetupScreen } from './screens'
+import { DiscoverScreen, LoginScreen, MineScreen, PlaylistScreen, SearchScreen, SetupScreen } from './screens'
 import { IconCompass, IconSearch, IconUser } from './ui'
 import './mobile.css'
 
@@ -39,6 +39,7 @@ function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
   const [playerOpen, setPlayerOpen] = useState(false)
   const [toastMsg, setToastMsg] = useState('')
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [loginOpen, setLoginOpen] = useState(false)
   const [recent, setRecent] = useState<Track[]>(() => loadRecent())
   const toastTimer = useRef<number | null>(null)
 
@@ -76,6 +77,14 @@ function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
 
   const refreshRecent = useCallback(() => setRecent(loadRecent()), [])
 
+  /** 退出登录：只清手机端 cookie，不影响电脑端 */
+  const logout = useCallback(() => {
+    saveAccountCookie('')
+    setProfile(null)
+    setRecent(loadRecent())
+    toast('已退出登录')
+  }, [toast])
+
   const openPlaylist = useCallback((id: number) => {
     setPlaylistId(id)
     window.scrollTo({ top: 0 })
@@ -97,6 +106,8 @@ function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
     toast,
     profile,
     refreshProfile,
+    openLogin: () => setLoginOpen(true),
+    logout,
     recent,
     refreshRecent,
     playerOpen,
@@ -144,6 +155,7 @@ function Shell(props: { base: string; onBaseChange: (b: string) => void }) {
           </nav>
         </div>
 
+        {loginOpen && <LoginScreen onClose={() => setLoginOpen(false)} />}
         {playerOpen && <PlayerView />}
         {toastMsg && <div className="toast">{toastMsg}</div>}
       </PlayerProvider>
