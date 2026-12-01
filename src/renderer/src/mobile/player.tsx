@@ -40,6 +40,8 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
   const [duration, setDuration] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // 每次点播都 +1，保证「同一首歌再点一次」也能重新开始
+  const [playToken, setPlayToken] = useState(0)
 
   const indexRef = useRef(-1)
   const queueRef = useRef<Track[]>([])
@@ -141,18 +143,24 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
           return
         }
         if (native) {
-          await native.play({
-            url,
-            id: String(current.id),
-            title: current.name,
-            artist: current.artists?.map((a) => a.name).join(' / ') || '',
-            album: current.album?.name || '',
-            cover: current.album?.picUrl || ''
-          })
-          if (cancelled) return
-          setLoading(false)
-          onPlayTrack?.(current)
-          return
+          try {
+            await native.play({
+              url,
+              id: String(current.id),
+              title: current.name,
+              artist: current.artists?.map((a) => a.name).join(' / ') || '',
+              album: current.album?.name || '',
+              cover: current.album?.picUrl || ''
+            })
+            if (cancelled) return
+            setPlaying(true)
+            setLoading(false)
+            onPlayTrack?.(current)
+            return
+          } catch (e) {
+            // 原生播放不可用（机型/系统限制）时，自动回退到网页播放，保证能出声
+            console.warn('原生播放失败，回退网页播放:', e)
+          }
         }
         audio.src = url
         audio.load()
@@ -173,13 +181,18 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     })()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, base])
+  }, [current?.id, base, playToken])
 
   const toggle = useCallback(() => {
     if (!current) return
     if (native) {
-      if (playing) native.pause().catch(() => {})
-      else native.resume().catch(() => {})
+      if (playing) {
+        setPlaying(false)
+        native.pause().catch(() => {})
+      } else {
+        setPlaying(true)
+        native.resume().catch(() => {})
+      }
       return
     }
     if (audio.paused) {
@@ -194,6 +207,7 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     if (!list.length) return
     setQueue(list)
     setIndex(Math.max(0, Math.min(start, list.length - 1)))
+    setPlayToken((v) => v + 1)
   }, [])
 
   const next = useCallback(() => {
@@ -230,6 +244,29 @@ export function PlayerProvider(props: { base: string; onPlayTrack?: (t: Track) =
     },
     [audio, current, native]
   )
+
+  useEffect(() => {
+    if (!native) return
+    let alive = true
+    const tick = async () => {
+      try {
+        const s = await native.getState()
+        if (!alive) return
+        setPlaying(!!s.playing)
+        if (typeof s.position === 'number') setTime(s.position)
+        if (typeof s.duration === 'number' && s.duration > 0) setDuration(s.duration)
+        setLoading(!!s.buffering)
+      } catch {
+        /* 单次失败忽略 */
+      }
+    }
+    tick()
+    const timer = window.setInterval(tick, 500)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [native])
 
   const value: PlayerApi = {
     queue,
