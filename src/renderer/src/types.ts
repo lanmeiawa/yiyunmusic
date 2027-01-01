@@ -240,7 +240,7 @@ export interface LyricLine {
   end?: number // 该行结束时间（秒）
   text: string
   translation?: string
-  words?: WordToken[] // 逐字时间轴（klyric 解析，若可用）
+  words?: WordToken[] // 逐字时间轴：优先原版 klyric；没有时按两句间隔为每个字推算
 }
 
 export interface QualityOption {

@@ -134,10 +134,10 @@ export function parseLyric(lrcText: string, translationText?: string, klyricText
 
   if (klyricText) {
     const kLines = parseKlyric(klyricText)
-    // 按时间就近对齐（容差 0.45s）
+    // 按时间就近对齐（容差 1.0s，尽量用上原版逐字时间轴）
     kLines.forEach((k) => {
       let best = -1
-      let bestDiff = 0.45
+      let bestDiff = 1.0
       for (let i = 0; i < main.length; i++) {
         const diff = Math.abs(main[i].time - k.time)
         if (diff < bestDiff) { bestDiff = diff; best = i }
@@ -174,11 +174,16 @@ export function parseLyric(lrcText: string, translationText?: string, klyricText
     const t = l.text.trim()
     return !!t && !/^[♪♫]+$/.test(t)
   })
-  // 过滤后重新接上每行的结束时间（逐字歌词有真实结束时间，保留）
+  // 过滤后重算每行结束时间：
+  // - 原版自带逐字时间轴（klyric）的行原样保留，优先用原版；
+  // - 没有原版时间轴的，用「这一句到下一句之间的时间」按字分配每个字的扫光停留时间。
   for (let i = 0; i < cleaned.length; i++) {
-    if (!cleaned[i].words?.length) {
-      cleaned[i].end = i + 1 < cleaned.length ? cleaned[i + 1].time : cleaned[i].time + 5
-    }
+    const line = cleaned[i]
+    if (line.words?.length) continue
+    const next = i + 1 < cleaned.length ? cleaned[i + 1] : undefined
+    const span = next ? next.time - line.time : undefined
+    line.words = synthesizeWords(line.text, line.time, span)
+    line.end = line.words[line.words.length - 1].end
   }
   return cleaned
 }
@@ -219,6 +224,55 @@ export function estimateLineDuration(text: string): number {
   const latin = (t.match(/[A-Za-z0-9']+/g) || []).length
   const rest = Math.max(0, t.length - cjk - latin)
   return Math.min(7.5, Math.max(0.9, cjk * 0.3 + latin * 0.42 + rest * 0.06))
+}
+
+/** 每个字的扫光权重：中英文与数字按 1 个字计，标点/符号停留更短，空白不占时间 */
+function charWeight(ch: string): number {
+  if (!ch.trim()) return 0
+  if (/[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7afA-Za-z0-9]/.test(ch)) return 1
+  if (/[，。！？、；：,.!?;:'"“”‘’（）()《》〈〉【】\[\]—…~～\-]/.test(ch)) return 0.45
+  return 0.7
+}
+
+/**
+ * 没有原版逐字时间轴时，用「这一句到下一句之间的时间」按字分配每个字的停留时间。
+ * - span：本句开始到下一句开始的时长（秒）；没有下一句或数值异常时按字数估算
+ * - 长间奏（跨度比正常演唱时长多出 6 秒以上）不拉伸，按正常演唱时长走完，避免拖慢
+ * - 单字停留上限 1.8 秒，与真实逐字歌词的扫光上限一致
+ */
+export function synthesizeWords(text: string, start: number, span?: number): WordToken[] {
+  const tokens: { text: string; weight: number }[] = []
+  let pending = ''
+  for (const ch of Array.from(text || '')) {
+    if (!ch.trim()) {
+      if (tokens.length) tokens[tokens.length - 1].text += ch
+      else pending += ch
+      continue
+    }
+    tokens.push({ text: pending + ch, weight: charWeight(ch) })
+    pending = ''
+  }
+  if (!tokens.length) return []
+
+  const est = estimateLineDuration(text)
+  const hasSpan = typeof span === 'number' && isFinite(span) && span > 0.05
+  const isInterlude = hasSpan && (span as number) - est > 6
+  let duration = hasSpan && !isInterlude ? (span as number) : est
+  const totalWeight = tokens.reduce((n, t) => n + t.weight, 0) || tokens.length
+  // 单字停留不超过 1.8 秒（权重最高的字按 1 计）
+  duration = Math.min(duration, 1.8 * totalWeight)
+  duration = Math.max(0.25, duration)
+
+  const words: WordToken[] = []
+  let cursor = start
+  tokens.forEach((tok) => {
+    const d = duration * (tok.weight / totalWeight)
+    words.push({ text: tok.text, time: cursor, end: cursor + d })
+    cursor += d
+  })
+  // 消除浮点累计误差，保证收尾正好落在本行扫光结束时刻
+  words[words.length - 1].end = start + duration
+  return words
 }
 
 /**
