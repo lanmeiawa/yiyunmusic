@@ -6,16 +6,16 @@ A third-party NetEase Cloud Music desktop client built with **Electron + React +
 
 ## Download
 
-Windows and Linux builds are published in the **same release page** — pick the one for your system: [v2.7.2 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.7.2) ([Gitee mirror](https://gitee.com/lanmei-awa/yiyunmusic/releases/tag/v2.7.2)).
+Windows and Linux builds are published in the **same release page** — pick the one for your system: [v2.7.3 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.7.3) ([Gitee mirror](https://gitee.com/lanmei-awa/yiyunmusic/releases/tag/v2.7.3)).
 
 **Windows 10 / 11 x64**
-- **yiyunmusic-Setup-2.7.2.exe** — installer (custom directory, desktop shortcut)
-- **yiyunmusic-portable-2.7.2.exe** — portable, no installation required
+- **yiyunmusic-Setup-2.7.3.exe** — installer (custom directory, desktop shortcut)
+- **yiyunmusic-portable-2.7.3.exe** — portable, no installation required
 
 **Linux x64**
-- **yiyunmusic-2.7.2-x86_64.AppImage** — universal (Arch / Ubuntu), `chmod +x` then run
-- **yiyunmusic-2.7.2-amd64.deb** — Ubuntu / Debian, `sudo apt install ./yiyunmusic-2.7.2-amd64.deb`
-- **yiyunmusic-2.7.2-x64.tar.gz** — portable tarball, extract and run `./yiyunmusic`
+- **yiyunmusic-2.7.3-x86_64.AppImage** — universal (Arch / Ubuntu), `chmod +x` then run
+- **yiyunmusic-2.7.3-amd64.deb** — Ubuntu / Debian, `sudo apt install ./yiyunmusic-2.7.3-amd64.deb`
+- **yiyunmusic-2.7.3-x64.tar.gz** — portable tarball, extract and run `./yiyunmusic`
 
 > Since v2.7.0 the login cookie is encrypted at rest instead of being stored as plain text in the config file.
 
