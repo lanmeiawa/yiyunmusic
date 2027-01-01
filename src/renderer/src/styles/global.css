@@ -212,6 +212,7 @@ img { display: block; }
 .theme-option-icon.light { background: linear-gradient(135deg, #ffe8ee, #fff0d8); color: #ff7d5a; }
 .theme-option-icon.dark { background: linear-gradient(135deg, #3a3a5c, #24243e); color: #cfc7ff; }
 .theme-option-icon.mitia { background: linear-gradient(135deg, #8b7cf6, #e0b46b); color: #fff; }
+.theme-option-icon.custom { background: linear-gradient(135deg, #ffd6e7, #d4c6ff); color: #8b5cf6; }
 .theme-option-text { flex: 1; display: flex; flex-direction: column; }
 .theme-option-text b { font-size: 13px; font-weight: 600; color: var(--text); }
 .theme-option-text small { font-size: 10px; color: var(--text-3); margin-top: 1px; }

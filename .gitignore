@@ -5,9 +5,16 @@ dist-*/
 *.exe
 *.blockmap
 *.log
+.workbuddy/
 .gh-token
+/preview-*.png
+/comments-panel.png
+assets/reference/
 .DS_Store
 Thumbs.db
+/yiyun-music/
+/*.png
+
 certs/
 *.pfx
 *.pem

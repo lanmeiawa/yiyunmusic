@@ -88,32 +88,32 @@
 
 ### 外观（够用就好）
 
-- 明亮 / 暗夜 / 米提亚三套主题
+- 明亮 / 暗夜 / 米提亚 / 自定义主题，标题栏与设置页都能一键切换
 - **三种 UI 布局**：经典 / 沉浸 / 杂志，设置里一键切换
 - 自定义背景图、主题色
 
 ## 最近更新
 
-**v2.7.0** —— 手机端变成独立 App：不再依赖电脑，直接请求网易云；扫码 / 手机号密码 / 手机号验证码三种登录，登录态只保存在手机上。
+**v2.7.1** —— 设置第一屏新增「外观主题」，明亮 / 暗夜 / 米提亚 / 自定义点一下就能切换，与顶部调色板同步；Windows、Linux、安卓全平台同步更新。
 
 更早的版本见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 下载
 
-Windows 和 Linux 现在放在**同一个发布页**，进去按系统挑就行：[v2.7.0 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.7.0)。
+Windows 和 Linux 现在放在**同一个发布页**，进去按系统挑就行：[v2.7.1 Release](https://github.com/lanmeiawa/yiyunmusic/releases/tag/v2.7.1)（[Gitee 镜像](https://gitee.com/lanmei-awa/yiyunmusic/releases/tag/v2.7.1)）。
 
 ### Windows（10 / 11 x64）
 
-- **yiyunmusic-Setup-2.7.0.exe** —— 安装版（可自定义安装目录、自动创建快捷方式）
-- **yiyunmusic-portable-2.7.0.exe** —— 便携版，免安装，双击即用
+- **yiyunmusic-Setup-2.7.1.exe** —— 安装版（可自定义安装目录、自动创建快捷方式）
+- **yiyunmusic-portable-2.7.1.exe** —— 便携版，免安装，双击即用
 
 > 安装新版时会自动迁移旧版的登录态与个性化设置，无需重新扫码登录。登录凭证（Cookie）已加密存储，不再明文落盘。
 
 ### Linux（x64）
 
-- **yiyunmusic-2.7.0-x86_64.AppImage** —— Arch / 通用，`chmod +x` 后双击即可运行
-- **yiyunmusic-2.7.0-amd64.deb** —— Ubuntu / Debian，`sudo apt install ./yiyunmusic-2.7.0-amd64.deb`
-- **yiyunmusic-2.7.0-x64.tar.gz** —— 通用便携版，解压后运行 `./yiyunmusic`
+- **yiyunmusic-2.7.1-x86_64.AppImage** —— Arch / 通用，`chmod +x` 后双击即可运行
+- **yiyunmusic-2.7.1-amd64.deb** —— Ubuntu / Debian，`sudo apt install ./yiyunmusic-2.7.1-amd64.deb`
+- **yiyunmusic-2.7.1-x64.tar.gz** —— 通用便携版，解压后运行 `./yiyunmusic`
 
 ## 使用方法
 

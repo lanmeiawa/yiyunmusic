@@ -539,6 +539,17 @@
 .settings-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 .settings-tip { font-size: 11.5px; color: var(--text-3); margin-top: 8px; }
 
+/* 设置页 · 外观主题选择 */
+.settings-themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.settings-themes .theme-option {
+  position: relative; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 12px; border: 1.5px solid var(--border); background: var(--bg-body);
+}
+.settings-themes .theme-option:hover { border-color: var(--primary); }
+.settings-themes .theme-option.active { border-color: var(--primary); background: var(--primary-tint); }
+.settings-themes .theme-check { position: absolute; top: 10px; right: 11px; }
+@media (max-width: 860px) { .settings-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* 语音模型多选卡片 */
 .asr-models { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; }
 .asr-model {

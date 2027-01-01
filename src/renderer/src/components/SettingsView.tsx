@@ -7,6 +7,7 @@ import { IconMusic } from './Icons'
 import EqPanel from './EqPanel'
 import { ShapePicker } from './Visualizer'
 import { EQ_PRESETS } from '../utils/audioGraph'
+import { THEME_OPTIONS } from '../themes'
 
 const WELCOME_COLORS = ['#ff6b8b', '#8b7cf6', '#5aa9ff', '#34c9a3', '#ff9950', '#ffd166', '#2ec4c9']
 
@@ -186,6 +187,32 @@ export default function SettingsView() {
         <h1>个性化设置</h1>
         <p>自定义背景、配色、布局与播放偏好，所有修改即时生效并自动保存</p>
       </div>
+
+      {/* ===== 外观主题 ===== */}
+      <section className="settings-card">
+        <h2>外观主题</h2>
+        <p className="settings-desc">明亮 / 暗夜主题在这里直接切换，与顶部调色板同步，点一下即时生效。</p>
+        <div className="settings-themes">
+          {THEME_OPTIONS.map((item) => (
+            <button
+              key={item.key}
+              className={`theme-option ${theme === item.key ? 'active' : ''}`}
+              onClick={() => {
+                setTheme(item.key)
+                setMessage(`已切换为「${item.label}」主题`)
+                if (item.key === 'custom' && !customization.bgPath) chooseBg()
+              }}
+            >
+              <span className={`theme-option-icon ${item.key}`}>{item.icon}</span>
+              <span className="theme-option-text">
+                <b>{item.label}</b>
+                <small>{item.desc}</small>
+              </span>
+              {theme === item.key && <span className="theme-check">✓</span>}
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* ===== 界面语言 ===== */}
       <section className="settings-card">

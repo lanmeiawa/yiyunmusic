@@ -54,7 +54,9 @@
 
 > **关于「流体云 media 卡片」**：查过 OPPO 官方文档，那套 `media` 模板属于「泛在服务」（Pantanal DevStudio / UPK 工程），需要 `config.json`、`card-config.json`、服务 ID 和 OPPO 分配的意图，还要走服务审核，**普通 APK 接不进去**；它本身也只是控制面板，音频仍由宿主 App 播放。第三方播放器在 ColorOS 上能落地的入口是**系统媒体卡 / 锁屏 / 控制中心**，这一版就是按这条标准通路补齐的。
 
-> 说明：音频解码仍在 WebView 内完成，原生层负责媒体会话、前台服务与通知。这样包体只有 4.3MB；换成 ExoPlayer 会多出几 MB 且需要重写播放队列，这一版没做。
+> **音频现在真的走原生了**：上一版只是把 WebView 播放映射到 MediaSession，ColorOS 不认、媒体卡不出现。这一版换成 **Media3 ExoPlayer + MediaSessionService**：音频由原生解码播放，媒体通知、前台服务、MediaSession 全部由 Media3 维护，系统媒体卡/锁屏/厂商媒体面板才能稳定接管。
+>
+> 代价是包体从 4.3MB 涨到 **7.5MB**（Media3 约 3MB），仍在 10MB 以内；浏览器/桌面调试仍走 `<audio>`，只有 APK 内启用原生播放。
 
 ## 八、没有变的
 

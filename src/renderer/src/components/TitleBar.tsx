@@ -1,15 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { IconMinimize, IconMaximize, IconClose, IconMusic, IconChevronLeft, IconSearch } from './Icons'
-import { IconSun, IconMoon, IconStar, IconPalette, IconMonitor } from './IconsExtra'
+import { IconPalette, IconMonitor } from './IconsExtra'
 import { useApp } from '../store'
-import type { ThemeName } from '../types'
-
-const THEMES: { key: ThemeName; label: string; desc: string; icon: React.ReactNode }[] = [
-  { key: 'light', label: '明亮', desc: '简洁清爽', icon: <IconSun size={17} /> },
-  { key: 'dark', label: '暗夜', desc: '深沉护眼', icon: <IconMoon size={17} /> },
-  { key: 'mitia', label: '米提亚', desc: '原神二次元', icon: <IconStar size={17} /> },
-  { key: 'custom', label: '自定义', desc: '上传你的背景图', icon: <IconPalette size={17} /> }
-]
+import { THEME_OPTIONS } from '../themes'
 
 export default function TitleBar() {
   const [isMax, setIsMax] = useState(false)
@@ -193,7 +186,7 @@ export default function TitleBar() {
           {themeOpen && (
             <div className="theme-menu" onClick={(e) => e.stopPropagation()}>
               <div className="theme-menu-title">选择主题</div>
-              {THEMES.map((t) => (
+              {THEME_OPTIONS.map((t) => (
                 <button
                   key={t.key}
                   className={`theme-option ${theme === t.key ? 'active' : ''}`}
